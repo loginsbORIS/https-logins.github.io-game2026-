@@ -1973,6 +1973,129 @@ blip = function(){
     }
   };
 })();
+ 
+/* ===== ПАТЧ: Персонажи над днём — крупнее, с анимацией, в пиксельном стиле ===== */
+(function(){
+  var pair, grid, cal;
+  var lastCurDay = null;
+  var started = false;
+
+  function findCurDay(){
+    if(!grid) return null;
+    for(var i=0;i<grid.children.length;i++){
+      var el = grid.children[i];
+      if(el.classList && el.classList.contains('cur')) return el;
+    }
+    return null;
+  }
+
+  function updatePosition(){
+    if(!pair || !cal) return;
+    var cur = findCurDay();
+    if(!cur){
+      if(pair.style.display !== 'none') pair.style.display = 'none';
+      lastCurDay = null;
+      return;
+    }
+    if(cur === lastCurDay) return;
+    lastCurDay = cur;
+
+    pair.style.display = 'block';
+    if(pair.width !== 140){ pair.width = 140; pair.height = 180; }
+    pair.style.width = '140px';
+    pair.style.height = '180px';
+
+    var r = cur.getBoundingClientRect();
+    var pr = cal.getBoundingClientRect();
+    var left = r.left - pr.left + r.width/2 - 70;
+    var top = r.top - pr.top - 176;
+    if(left < 4) left = 4;
+    if(left + 140 > pr.width - 4) left = pr.width - 144;
+    if(top < 4) top = 4;
+    pair.style.left = left + 'px';
+    pair.style.top = top + 'px';
+  }
+
+  function drawScene(t){
+    if(!pair) return;
+    var pc = pair.getContext('2d');
+    var W = 140, H = 180;
+    pc.clearRect(0, 0, W, H);
+
+    /* Прыжки в противофазе: пока один вверху — второй внизу */
+    var bobV = Math.sin(t/380) * 6;
+    var bobS = Math.sin(t/380 + Math.PI) * 6;
+
+    var cell = 4;
+    var baseY = 90;
+    var charH = 14 * cell;  /* 56 */
+
+    /* Тени под ногами — меняют размер от высоты прыжка */
+    var shVW = 30 - Math.abs(bobV) * 0.6;
+    pc.fillStyle = 'rgba(0,0,0,.3)';
+    pc.beginPath();
+    pc.ellipse(36, baseY + charH + 6, shVW, 5, 0, 0, 6.29);
+    pc.fill();
+    var shSW = 30 - Math.abs(bobS) * 0.6;
+    pc.beginPath();
+    pc.ellipse(100, baseY + charH + 6, shSW, 5, 0, 0, 6.29);
+    pc.fill();
+
+    /* Мягкое свечение вокруг сердечка */
+    var heartPulse = 1 + 0.18 * Math.sin(t/300);
+    var heartCX = 70, heartCY = 82;
+    var gr = pc.createRadialGradient(heartCX, heartCY, 0, heartCX, heartCY, 30);
+    gr.addColorStop(0, 'rgba(255,77,94,.35)');
+    gr.addColorStop(1, 'rgba(255,77,94,0)');
+    pc.fillStyle = gr;
+    pc.beginPath();
+    pc.arc(heartCX, heartCY, 30, 0, 6.29);
+    pc.fill();
+
+    /* Персонажи */
+    drawGuy(pc, 12, baseY + bobV, cell, 'vova');
+    drawGuy(pc, 76, baseY + bobS, cell, 'samira');
+
+    /* Сердечко между ними */
+    var hs = 3 * heartPulse;
+    var hw = 7 * hs, hh = 6 * hs;
+    drawHeart(pc, heartCX - hw/2, heartCY - hh/2, hs, '#ff4d5e');
+
+    /* Искорки вокруг сердечка */
+    for(var i=0;i<4;i++){
+      var ang = t/500 + i * (Math.PI*2/4);
+      var rad = 20 + Math.sin(t/200 + i) * 3;
+      var sx = heartCX + Math.cos(ang) * rad;
+      var sy = heartCY + Math.sin(ang) * rad;
+      var alpha = 0.5 + 0.5*Math.sin(t/150 + i*1.5);
+      pc.fillStyle = 'rgba(255,210,63,' + alpha.toFixed(2) + ')';
+      pc.beginPath();
+      pc.arc(sx, sy, 1.5, 0, 6.29);
+      pc.fill();
+    }
+  }
+
+  function loop(t){
+    if(cal && cal.classList.contains('on')){
+      updatePosition();
+      drawScene(t);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  var origOpenCal = openCal;
+  openCal = function(){
+    origOpenCal();
+    if(!pair) pair = document.getElementById('calPair');
+    if(!grid) grid = document.getElementById('calGrid');
+    if(!cal) cal = document.getElementById('cal');
+    if(!pair) return;
+    if(!started){
+      started = true;
+      requestAnimationFrame(loop);
+    }
+  };
+})();
 </script>
 </body>
 </html>
