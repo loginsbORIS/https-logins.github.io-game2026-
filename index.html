@@ -2158,14 +2158,66 @@ PAL.samira = {
   K: '#8a2a3a'   // бордовые туфельки
 };
  
-/* ===== ПАТЧ: фоновая музыка из файла ===== */
-(function(){
-  var audio = new Audio('photos/music.mp3');
-  audio.loop = true;
-  audio.volume = 0.25;          /* громкость: 0.15 тихо, 0.3 заметно */
-  audio.preload = 'auto';
-  var started = false;
 
+/* ===== ПАТЧ: музыка — тише + только в меню/календарях/играх ===== */
+(function(){
+  var bgm = new Audio('photos/music.mp3');
+  bgm.loop = true;
+  bgm.preload = 'auto';
+
+  var TARGET_VOL   = 0.16;   /* громкость: 0.10 тихо, 0.16 средне, 0.25 громко */
+  var FADE_STEP    = 0.025;  /* шаг плавного изменения громкости */
+  var FADE_MS      = 80;     /* как часто менять громкость (мс) */
+  var ALLOWED      = ['title','cal','game'];  /* где музыка звучит */
+
+  var started = false;
+  var paused  = true;
+  var curVol  = 0;
+
+  function isAllowed(){
+    var scr = document.querySelector('.screen.on');
+    return scr && ALLOWED.indexOf(scr.id) !== -1;
+  }
+
+  function tick(){
+    if(!started) return;
+
+    if(isAllowed()){
+      if(paused){
+        bgm.play().catch(function(){});
+        paused = false;
+      }
+      if(curVol < TARGET_VOL){
+        curVol = Math.min(TARGET_VOL, curVol + FADE_STEP);
+        bgm.volume = curVol;
+      }
+    } else {
+      if(curVol > 0){
+        curVol = Math.max(0, curVol - FADE_STEP);
+        bgm.volume = curVol;
+      }
+      if(curVol <= 0 && !paused){
+        bgm.pause();
+        paused = true;
+      }
+    }
+  }
+
+  function start(){
+    if(started) return;
+    started = true;
+    curVol = 0;
+    bgm.volume = 0;
+    if(isAllowed()){
+      bgm.play().catch(function(){});
+      paused = false;
+    }
+    setInterval(tick, FADE_MS);
+  }
+
+  document.addEventListener('click', start, { once: true });
+  document.addEventListener('touchstart', start, { once: true });
+})();
   function start(){
     if(started) return;
     started = true;
