@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
 <style>
+.hidden{display:none!important}
 :root{--paper:#f7f3e8;--ink:#4a3b2a;--red:#d43b2f;--gold:#ffd23f}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0a0e18;overflow:hidden}
@@ -20,11 +21,10 @@ body{font-family:'Press Start 2P',monospace;-webkit-user-select:none;user-select
 
 /* ===== ФОНЫ ===== */
 #title{background:#000 url('photos/title.jpg') center/cover no-repeat}
-.bg.win{background:#1e2a4a url('photos/bg_winter.jpg') center/cover no-repeat}
-.bg.spr{background:#7d92b8 url('photos/bg_spring.jpg') center/cover no-repeat}
-.bg.su {background:#79b6e6 url('photos/bg_summer.jpg') center/cover no-repeat}
-.bg.aut{background:#d99a6f url('photos/bg_autumn.jpg') center/cover no-repeat}
-
+.bgwin{background-image:url('photos/bg_winter.jpg');background-size:cover;background-position:center}
+.bgspr{background-image:url('photos/bg_spring.jpg');background-size:cover;background-position:center}
+.bgsu{background-image:url('photos/bg_summer.jpg');background-size:cover;background-position:center}
+.bgaut{background-image:url('photos/bg_autumn.jpg');background-size:cover;background-position:center}
 /* ===== MAP ===== */
 #map{background:#0d1526}
 #mapC{position:absolute;inset:0;width:100%;height:100%}
