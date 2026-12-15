@@ -1352,6 +1352,44 @@ blip = function(){
     o.stop(now + 0.15);
   }catch(e){}
 };
+ 
+/* ===== ПАТЧ: письмо — построчное появление ===== */
+(function(){
+  var timers = [];
+  function clearTimers(){ timers.forEach(function(t){clearTimeout(t);clearInterval(t);}); timers=[]; }
+
+  var origOpenCal = openCal;
+  openCal = function(){ clearTimers(); origOpenCal(); };
+  var origOpenDoor = openDoor;
+  openDoor = function(){ clearTimers(); return origOpenDoor.apply(this, arguments); };
+  var origOpenMem = openMem;
+  openMem = function(){ clearTimers(); return origOpenMem.apply(this, arguments); };
+
+  openLetter = function(){
+    clearTimers();
+    show('letter');
+    var head = $('lHead'), txt = $('lText'), sig = $('lSig');
+    head.textContent = CFG.letter.head + ' ' + CFG.letter.sub;
+    txt.textContent = '';
+    sig.textContent = '';
+    sig.style.opacity = '0';
+    sig.style.transition = 'opacity .5s';
+    confetti();
+
+    var parts = CFG.letter.text.split('\n');
+    var shown = 0;
+    var iv = setInterval(function(){
+      shown++;
+      txt.textContent = parts.slice(0, shown).join('\n');
+      if(shown >= parts.length){
+        clearInterval(iv);
+        sig.textContent = CFG.letter.sig;
+        sig.style.opacity = '1';
+      }
+    }, 700);
+    timers.push(iv);
+  };
+})();
 </script>
 </body>
 </html>
