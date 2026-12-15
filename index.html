@@ -2245,8 +2245,7 @@ PAL.samira = {
     c.drawImage(sp, Math.round(x - s), Math.round(y - s + bob));
   };
 })();
-
-/* ===== ПАТЧ: музыка — жёсткий контроль экранов ===== */
+/* ===== ПАТЧ: музыка везде, кроме воспоминаний ===== */
 (function(){
   var bgm = new Audio('photos/music.mp3');
   bgm.loop = true;
@@ -2256,66 +2255,37 @@ PAL.samira = {
   var TARGET_VOL = 0.16;
   var FADE_STEP  = 0.02;
   var FADE_MS    = 60;
-  var ALLOWED    = ['title','cal','game'];
+  var OFF_SCREENS = ['mem'];   /* выключаем только в воспоминаниях */
 
-  var started = false;
-  var paused  = true;
-  var curVol  = 0;
+  var started = false, paused = true, curVol = 0;
 
   function allowed(){
     var scr = document.querySelector('.screen.on');
-    return scr && ALLOWED.indexOf(scr.id) !== -1;
+    return scr && OFF_SCREENS.indexOf(scr.id) === -1;
   }
 
   function tick(){
     if(!started) return;
     if(allowed()){
-      if(paused){
-        bgm.play().catch(function(){});
-        paused = false;
-      }
-      if(curVol < TARGET_VOL){
-        curVol = Math.min(TARGET_VOL, curVol + FADE_STEP);
-        bgm.volume = curVol;
-      }
+      if(paused){ bgm.play().catch(function(){}); paused = false; }
+      if(curVol < TARGET_VOL){ curVol = Math.min(TARGET_VOL, curVol + FADE_STEP); bgm.volume = curVol; }
     } else {
-      if(curVol > 0){
-        curVol = Math.max(0, curVol - FADE_STEP);
-        bgm.volume = curVol;
-      }
-      if(curVol <= 0 && !paused){
-        bgm.pause();
-        paused = true;
-      }
+      if(curVol > 0){ curVol = Math.max(0, curVol - FADE_STEP); bgm.volume = curVol; }
+      if(curVol <= 0 && !paused){ bgm.pause(); paused = true; }
     }
   }
 
   function start(){
     if(started) return;
     started = true;
-    curVol = 0;
-    bgm.volume = 0;
+    curVol = 0; bgm.volume = 0;
     setInterval(tick, FADE_MS);
   }
 
   document.addEventListener('click', start, { once: true });
   document.addEventListener('touchstart', start, { once: true });
+})();
 
-  /* Перехват show() — гарантированно стоп на «не тех» экранах */
-  var origShow = window.show || show;
-  if(typeof origShow === 'function'){
-    window.show = show = function(id){
-      origShow.apply(null, arguments);
-      if(!started) return;
-      if(ALLOWED.indexOf(id) === -1){
-        /* Мгновенно глушим — даже если setInterval не успел */
-        curVol = 0;
-        bgm.volume = 0;
-        if(!bgm.paused){ bgm.pause(); paused = true; }
-      }
-    };
-  }
-})(); 
 </script>
 </body>
 </html>
