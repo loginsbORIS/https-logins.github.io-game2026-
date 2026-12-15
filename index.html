@@ -769,6 +769,53 @@ $('btnLetterBack').onclick=()=>{blip();openCal();};
 /* ---------- запуск ---------- */
 snowInit();snowLoop(0);sizeConf();confLoop();sizeMap();buildNodes();updNodes();requestAnimationFrame(mapLoop);
 setInterval(()=>{if($('cal').classList.contains('on'))openCal._tick=1;},1000);
+ 
+/* ===== ПАТЧ: Февраль — красные и чёрные сердца ===== */
+function drawHeartDark(c,x,y,s){
+  const m=['.RR.RR.','RRRRRRR','RRRRRRR','.RRRRR.','..RRR..','...R...'];
+  c.fillStyle='#8a8a94';
+  for(let r=0;r<m.length;r++)for(let i=0;i<m[r].length;i++)if(m[r][i]==='R')c.fillRect(x+i*s-1,y+r*s-1,s+2,s+2);
+  c.fillStyle='#15151c';
+  for(let r=0;r<m.length;r++)for(let i=0;i<m[r].length;i++)if(m[r][i]==='R')c.fillRect(x+i*s,y+r*s,s,s);
+}
+GAMES[1]={
+  icon:'❤',name:'ЛОВИ СЕРДЦЕ',
+  how:'Лови только КРАСНЫЕ сердца — они +1. Чёрные — минус! Набери 8 💛',
+  init(g){g.items=[];g.nt=0;g.msg='';},
+  frame(g,t){
+    if(!g.over&&t-g.nt>640){
+      g.nt=t;
+      const black=Math.random()<0.35;
+      g.items.push({x:20+Math.random()*(g.W-60),y:-26,r:4+Math.random()*2.5,v:1+Math.random()*1.2,w:Math.random()*6.28,black:black});
+    }
+    const x=g.ctx;x.clearRect(0,0,g.W,g.H);
+    for(let i=g.items.length-1;i>=0;i--){
+      const h=g.items[i];h.y+=h.v;
+      if(h.y>g.H+40){g.items.splice(i,1);continue;}
+      const hx=h.x+Math.sin(t/900+h.w)*8;
+      if(h.black)drawHeartDark(x,hx,h.y,h.r);else drawHeart(x,hx,h.y,h.r);
+    }
+    x.font='14px monospace';x.fillStyle='#fff';x.fillText('ловишь: '+g.have+' / 8',12,26);
+  },
+  tap(g,x,y){
+    for(let i=g.items.length-1;i>=0;i--){
+      const h=g.items[i];const hx=h.x+Math.sin(performance.now()/900+h.w)*8;
+      if(Math.abs(x-hx)<h.r*5+14&&Math.abs(y-h.y)<h.r*4+10){
+        g.items.splice(i,1);
+        if(h.black){
+          g.have=Math.max(0,g.have-1);
+          g.msg='−1 за чёрное! 🙈';
+          clearTimeout(g._mt);
+          g._mt=setTimeout(()=>{g.msg='';},800);
+        } else {
+          g.have++;blip();
+          if(g.have>=8){gEnd();return;}
+        }
+        return;
+      }
+    }
+  }
+};
 </script>
 </body>
 </html>
