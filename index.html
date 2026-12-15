@@ -1008,6 +1008,133 @@ GAMES[10]={
 };
 /* Убираем надпись vtag в правом нижнем углу */
 (function(){var v=document.getElementById('vtag');if(v)v.remove();})();
+ 
+/* ===== ПАТЧ: Ноябрь — ТЁПЛЫЕ ОКНА + звёздное небо ===== */
+GAMES[10]={
+  icon:'🪟',name:'ТЁПЛЫЕ ОКНА',
+  how:'Ноябрьский вечер, звёзды и луна. Зажги 12 окон — тапай по каждому 🪟',
+  init(g){
+    g.wins=[];
+    g.houses=[
+      {x:0.03, w:0.32, h:0.36, roof:'#2a2038'},
+      {x:0.36, w:0.34, h:0.44, roof:'#251c32'},
+      {x:0.72, w:0.26, h:0.32, roof:'#2a2038'}
+    ];
+    const base=0.92;
+    for(const h of g.houses){
+      const cols=Math.floor((h.w-0.06)/0.10);
+      const rows=Math.floor((h.h-0.08)/0.11);
+      for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+        g.wins.push({
+          x:h.x+0.04+c*0.10,
+          y:(base-h.h)+0.06+r*0.11,
+          w:0.07,h:0.075,lit:false,phase:Math.random()*6.28
+        });
+      }
+    }
+    while(g.wins.length>12) g.wins.splice(Math.floor(Math.random()*g.wins.length),1);
+    g.total=g.wins.length;
+    g.stars=[];
+    for(let i=0;i<50;i++){
+      g.stars.push({x:Math.random(),y:Math.random()*0.6,r:0.7+Math.random()*1.3,ph:Math.random()*6.28});
+    }
+    g.msg='';
+  },
+  frame(g,t){
+    const x=g.ctx;x.clearRect(0,0,g.W,g.H);
+    const sky=x.createLinearGradient(0,0,0,g.H);
+    sky.addColorStop(0,'#060a18');sky.addColorStop(0.5,'#12183a');sky.addColorStop(1,'#2a1e3a');
+    x.fillStyle=sky;x.fillRect(0,0,g.W,g.H);
+    // Звёзды
+    for(const s of g.stars){
+      const a=0.4+0.6*(Math.sin(t/700+s.ph)+1)/2;
+      x.globalAlpha=a;x.fillStyle='#e8ecff';
+      x.beginPath();x.arc(s.x*g.W,s.y*g.H,s.r,0,6.29);x.fill();
+    }
+    x.globalAlpha=1;
+    // Луна
+    const mx=g.W*0.82,my=g.H*0.18,mr=g.W*0.06;
+    x.save();
+    x.shadowColor='rgba(255,245,200,.8)';x.shadowBlur=30;
+    x.fillStyle='#fff8d8';
+    x.beginPath();x.arc(mx,my,mr,0,6.29);x.fill();
+    x.restore();
+    // Лёгкий дождь
+    x.strokeStyle='rgba(168,192,224,.18)';x.lineWidth=1;
+    for(let i=0;i<30;i++){
+      const rx=(i*37+(t*0.12)%g.W)%g.W;
+      const ry=((i*89+t*0.5)%g.H);
+      if(ry<g.H*0.35)continue;
+      x.beginPath();x.moveTo(rx,ry);x.lineTo(rx-2,ry+10);x.stroke();
+    }
+    // Земля
+    x.fillStyle='#14182a';x.fillRect(0,g.H*0.92,g.W,g.H*0.08);
+    // Дома
+    const base=0.92;
+    for(const h of g.houses){
+      const hx=h.x*g.W, hw=h.w*g.W, hh=h.h*g.H, baseY=base*g.H;
+      x.fillStyle='#181c30';x.fillRect(hx,baseY-hh,hw,hh);
+      x.fillStyle=h.roof;
+      x.beginPath();
+      x.moveTo(hx-hw*0.08,baseY-hh);
+      x.lineTo(hx+hw*0.5,baseY-hh-hw*0.4);
+      x.lineTo(hx+hw*1.08,baseY-hh);
+      x.closePath();x.fill();
+    }
+    // Окна
+    for(const w of g.wins){
+      const wx=w.x*g.W, wy=w.y*g.H, ww=w.w*g.W, wh=w.h*g.H;
+      if(w.lit){
+        const pulse=0.85+0.15*Math.sin(t/400+w.phase);
+        x.save();
+        x.shadowColor='rgba(255,210,120,'+pulse+')';
+        x.shadowBlur=28;
+        x.fillStyle='#ffd98a';
+        x.fillRect(wx,wy,ww,wh);
+        x.restore();
+        x.strokeStyle='#c98a30';x.lineWidth=Math.max(1.5,ww*0.08);
+        x.beginPath();
+        x.moveTo(wx+ww/2,wy);x.lineTo(wx+ww/2,wy+wh);
+        x.moveTo(wx,wy+wh/2);x.lineTo(wx+ww,wy+wh/2);
+        x.stroke();
+      } else {
+        x.fillStyle='#0a0d1a';x.fillRect(wx,wy,ww,wh);
+        x.strokeStyle='#3a3a4a';x.lineWidth=Math.max(1,ww*0.06);
+        x.strokeRect(wx,wy,ww,wh);
+        x.save();
+        x.globalAlpha=0.25+0.25*Math.sin(t/400+w.phase);
+        x.fillStyle='#6a7aa8';
+        x.beginPath();
+        x.arc(wx+ww/2,wy+wh/2,Math.min(ww,wh)*0.15,0,6.29);
+        x.fill();
+        x.restore();
+      }
+    }
+    x.font='14px monospace';x.fillStyle='#fff';
+    x.fillText('окон: '+g.have+' / '+g.total,12,26);
+    if(g.have>=g.total){
+      x.save();
+      x.globalAlpha=.7+.3*Math.sin(t/250);
+      x.font='18px monospace';x.fillStyle='#ffd98a';x.textAlign='center';
+      x.fillText('ТЕПЛО И УЮТНО ✨',g.W/2,g.H*0.1);
+      x.restore();x.textAlign='left';
+    }
+  },
+  tap(g,x,y){
+    if(g.over||g.have>=g.total)return;
+    for(const w of g.wins){
+      if(w.lit)continue;
+      const wx=w.x*g.W, wy=w.y*g.H, ww=w.w*g.W, wh=w.h*g.H;
+      const pad=Math.max(18,g.W*0.035);
+      if(x>=wx-pad&&x<=wx+ww+pad&&y>=wy-pad&&y<=wy+wh+pad){
+        w.lit=true;blip();
+        g.have++;
+        if(g.have>=g.total)setTimeout(gEnd,600);
+        return;
+      }
+    }
+  }
+};
 </script>
 </body>
 </html>
