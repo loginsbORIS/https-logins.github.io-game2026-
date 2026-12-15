@@ -2245,30 +2245,31 @@ PAL.samira = {
     c.drawImage(sp, Math.round(x - s), Math.round(y - s + bob));
   };
 })();
- 
-/* ===== ПАТЧ: музыка — тише + только в меню/календарях/играх ===== */
+
+/* ===== ПАТЧ: музыка — жёсткий контроль экранов ===== */
 (function(){
   var bgm = new Audio('photos/music.mp3');
   bgm.loop = true;
   bgm.preload = 'auto';
+  bgm.volume = 0;
 
-  var TARGET_VOL   = 0.16;   /* громкость: 0.10 тихо, 0.16 средне, 0.25 громко */
-  var FADE_STEP    = 0.025;
-  var FADE_MS      = 80;
-  var ALLOWED      = ['title','cal','game'];  /* где музыка звучит */
+  var TARGET_VOL = 0.16;
+  var FADE_STEP  = 0.02;
+  var FADE_MS    = 60;
+  var ALLOWED    = ['title','cal','game'];
 
   var started = false;
   var paused  = true;
   var curVol  = 0;
 
-  function isAllowed(){
+  function allowed(){
     var scr = document.querySelector('.screen.on');
     return scr && ALLOWED.indexOf(scr.id) !== -1;
   }
 
   function tick(){
     if(!started) return;
-    if(isAllowed()){
+    if(allowed()){
       if(paused){
         bgm.play().catch(function(){});
         paused = false;
@@ -2294,16 +2295,27 @@ PAL.samira = {
     started = true;
     curVol = 0;
     bgm.volume = 0;
-    if(isAllowed()){
-      bgm.play().catch(function(){});
-      paused = false;
-    }
     setInterval(tick, FADE_MS);
   }
 
   document.addEventListener('click', start, { once: true });
   document.addEventListener('touchstart', start, { once: true });
-})();
+
+  /* Перехват show() — гарантированно стоп на «не тех» экранах */
+  var origShow = window.show || show;
+  if(typeof origShow === 'function'){
+    window.show = show = function(id){
+      origShow.apply(null, arguments);
+      if(!started) return;
+      if(ALLOWED.indexOf(id) === -1){
+        /* Мгновенно глушим — даже если setInterval не успел */
+        curVol = 0;
+        bgm.volume = 0;
+        if(!bgm.paused){ bgm.pause(); paused = true; }
+      }
+    };
+  }
+})(); 
 </script>
 </body>
 </html>
