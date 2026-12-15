@@ -2157,6 +2157,27 @@ PAL.samira = {
   C: '#e88fa8',  // нежно-розовое платье
   K: '#8a2a3a'   // бордовые туфельки
 };
+ 
+/* ===== ПАТЧ: фоновая музыка из файла ===== */
+(function(){
+  var audio = new Audio('photos/music.mp3');
+  audio.loop = true;
+  audio.volume = 0.25;          /* громкость: 0.15 тихо, 0.3 заметно */
+  audio.preload = 'auto';
+  var started = false;
+
+  function start(){
+    if(started) return;
+    started = true;
+    audio.play().catch(function(err){
+      console.warn('Музыка не запустилась:', err);
+    });
+  }
+
+  /* Браузеры не дают звук до первого клика — ловим первый тап/клик */
+  document.addEventListener('click', start, { once: true });
+  document.addEventListener('touchstart', start, { once: true });
+})();
 </script>
 </body>
 </html>
