@@ -2231,6 +2231,91 @@ PAL.samira = {
   document.addEventListener('click', start, { once: true });
   document.addEventListener('touchstart', start, { once: true });
 })();
+ 
+/* ===== ПАТЧ: Персонажи v3 — глаза-друг-на-друга, руки, обводка ===== */
+
+SPR.vova = [
+  '...HHHHHH...',   // 0  
+  '..HHHHHHHH..',   // 1
+  '.HHHHHHHHHH.',   // 2
+  '.HHSSSSSSHH.',   // 3
+  '.HSSSSSSSSH.',   // 4
+  '.HSOESSOESH.',   // 5  глаза: O E ... O E — смотрят вправо (на Самиру)
+  '.HSBSSSSBSH.',   // 6  румянец
+  '.HSSSMMSSSH.',   // 7  улыбка
+  '..SSSSSSSS..',   // 8  подбородок
+  '..JJJJJJJJ..',   // 9  куртка
+  '.SJJJJJJJJS.',   // 10 руки + куртка
+  '..JJJJJJJJ..',   // 11 куртка
+  '..PPPPPPPP..',   // 12 брюки
+  '..KK....KK..'    // 13 ботинки
+];
+
+SPR.samira = [
+  '...HHHHHH...',   // 0
+  '..HHHHHHHH..',   // 1
+  '.HHHHHHHHHH.',   // 2
+  '.HHSSSSSSHH.',   // 3
+  '.HSSSSSSSSH.',   // 4
+  '.HSEOSSEOSH.',   // 5  глаза: E O ... E O — смотрят влево (на Вову)
+  '.HSBSSSSBSH.',   // 6  румянец
+  '.HSSSMMSSSH.',   // 7  улыбка
+  '.HHSSSSSSHH.',   // 8  подбородок + волосы по бокам
+  '.HHCCCCCCHH.',   // 9  волосы + платье
+  '..CCCCCCCC..',   // 10 платье
+  '.CCCCCCCCCC.',   // 11 широкое платье
+  '..SS....SS..',   // 12 ножки
+  '..KK....KK..'    // 13 туфельки
+];
+
+PAL.vova = {
+  H: '#7a4a28',  S: '#ffd9b3',  E: '#3d2817',  O: '#ffffff',
+  M: '#c0605a',  B: '#ffb3c1',  J: '#4a6fa5',  P: '#2c3e5c',  K: '#2a2020'
+};
+PAL.samira = {
+  H: '#3d2a3c',  S: '#ffd9b3',  E: '#3d2817',  O: '#ffffff',
+  M: '#c0605a',  B: '#ffb3c1',  C: '#e88fa8',  K: '#8a2a3a'
+};
+
+/* drawGuy с 1-пиксельной тёмной обводкой (кэшируется — быстро) */
+(function(){
+  var cache = {};
+  function build(who, s){
+    var m = SPR[who], p = PAL[who];
+    var w = m[0].length, h = m.length;
+    var c = document.createElement('canvas');
+    c.width  = (w + 2) * s;
+    c.height = (h + 2) * s;
+    var x = c.getContext('2d');
+
+    /* Тёмная обводка вокруг каждого пикселя спрайта */
+    x.fillStyle = '#1a1824';
+    for(var r=0; r<h; r++) for(var i=0; i<w; i++){
+      if(m[r][i] === '.') continue;
+      var px = (i+1)*s, py = (r+1)*s;
+      x.fillRect(px-s, py,   s, s);  x.fillRect(px+s, py,   s, s);
+      x.fillRect(px,   py-s, s, s);  x.fillRect(px,   py+s, s, s);
+      x.fillRect(px-s, py-s, s, s);  x.fillRect(px+s, py-s, s, s);
+      x.fillRect(px-s, py+s, s, s);  x.fillRect(px+s, py+s, s, s);
+    }
+
+    /* Сам спрайт */
+    for(var r=0; r<h; r++) for(var i=0; i<w; i++){
+      var ch = m[r][i];
+      if(ch === '.') continue;
+      x.fillStyle = p[ch] || '#888';
+      x.fillRect((i+1)*s, (r+1)*s, s, s);
+    }
+    return c;
+  }
+
+  drawGuy = function(c, x, y, s, who, bob){
+    bob = bob || 0;
+    var key = who + '_' + s;
+    var sp = cache[key] || (cache[key] = build(who, s));
+    c.drawImage(sp, Math.round(x - s), Math.round(y - s + bob));
+  };
+})();
 </script>
 </body>
 </html>
