@@ -816,6 +816,88 @@ GAMES[1]={
     }
   }
 };
+ 
+/* ===== ПАТЧ: Август — СОЗВЕЗДИЕ СЕРДЦА (вместо цветочков с лунками) ===== */
+GAMES[7]={
+  icon:'🌠',name:'СОЗВЕЗДИЕ СЕРДЦА',
+  how:'Зажги 6 звёзд по порядку — соедини их в сердце! Тапай по мерцающей звёздочке 🌠',
+  init(g){
+    g.stars=[
+      {x:0.34,y:0.28},{x:0.50,y:0.40},{x:0.66,y:0.28},
+      {x:0.76,y:0.52},{x:0.50,y:0.78},{x:0.24,y:0.52}
+    ];
+    g.next=0;
+    g.bgStars=[];
+    for(let i=0;i<55;i++){
+      g.bgStars.push({x:Math.random(),y:Math.random(),r:0.7+Math.random()*1.4,ph:Math.random()*6.28});
+    }
+    g.msg='';
+  },
+  frame(g,t){
+    const x=g.ctx;x.clearRect(0,0,g.W,g.H);
+    const sky=x.createLinearGradient(0,0,0,g.H);
+    sky.addColorStop(0,'#070b18');sky.addColorStop(0.6,'#101a36');sky.addColorStop(1,'#1b274d');
+    x.fillStyle=sky;x.fillRect(0,0,g.W,g.H);
+    for(const s of g.bgStars){
+      const a=0.3+0.5*(Math.sin(t/700+s.ph)+1)/2;
+      x.globalAlpha=a;x.fillStyle='#dce8ff';
+      x.beginPath();x.arc(s.x*g.W,s.y*g.H,s.r,0,6.29);x.fill();
+    }
+    x.globalAlpha=1;
+    if(g.next>1){
+      x.strokeStyle='rgba(255,210,120,.85)';
+      x.lineWidth=Math.max(2,g.W*0.006);
+      x.lineCap='round';x.shadowColor='#ffd23f';x.shadowBlur=12;
+      x.beginPath();
+      x.moveTo(g.stars[0].x*g.W,g.stars[0].y*g.H);
+      for(let i=1;i<g.next;i++)x.lineTo(g.stars[i].x*g.W,g.stars[i].y*g.H);
+      if(g.next>=6)x.lineTo(g.stars[0].x*g.W,g.stars[0].y*g.H);
+      x.stroke();x.shadowBlur=0;
+    }
+    for(let i=0;i<g.stars.length;i++){
+      const sx=g.stars[i].x*g.W,sy=g.stars[i].y*g.H;
+      const done=i<g.next;
+      const isNext=i===g.next;
+      const pulse=isNext?(1+0.25*Math.sin(t/220)):1;
+      if(done){
+        x.save();x.shadowColor='#ff6b81';x.shadowBlur=18;
+        drawHeart(x,sx-9,sy-7,3,'#ff4d6d');x.restore();
+      } else if(isNext){
+        x.save();x.globalAlpha=.5+.4*Math.sin(t/220);
+        x.strokeStyle='#ffd23f';x.lineWidth=2.5;
+        x.beginPath();x.arc(sx,sy,24*pulse,0,6.29);x.stroke();x.restore();
+        x.save();x.shadowColor='#ffe08a';x.shadowBlur=16;x.fillStyle='#fff8dc';
+        x.beginPath();x.arc(sx,sy,6*pulse,0,6.29);x.fill();x.restore();
+      } else {
+        x.save();x.globalAlpha=.75;x.fillStyle='#b8c8f0';
+        x.beginPath();x.arc(sx,sy,4,0,6.29);x.fill();x.restore();
+        x.font='10px monospace';x.fillStyle='rgba(255,255,255,.65)';
+        x.textAlign='center';x.fillText((i+1),sx,sy+22);x.textAlign='left';
+      }
+    }
+    x.font='14px monospace';x.fillStyle='#fff';
+    x.fillText('звёзд: '+g.next+' / 6',12,26);
+    if(g.next>=6){
+      x.save();x.globalAlpha=.5+.4*Math.sin(t/180);
+      x.font='20px monospace';x.fillStyle='#ffd23f';x.textAlign='center';
+      x.fillText('СОЗВЕЗДИЕ СЕРДЦА ✨',g.W/2,g.H*0.14);
+      x.restore();x.textAlign='left';
+    }
+  },
+  tap(g,x,y){
+    if(g.over||g.next>=6)return;
+    const st=g.stars[g.next];
+    const sx=st.x*g.W,sy=st.y*g.H;
+    const r=Math.max(38,g.W*0.085);
+    if(Math.hypot(x-sx,y-sy)<r){
+      blip();g.next++;
+      if(g.next>=6)setTimeout(gEnd,450);
+    } else {
+      g.msg='жми на мерцающую звёздочку ✨';
+      clearTimeout(g._mt);g._mt=setTimeout(()=>{g.msg='';},900);
+    }
+  }
+};
 </script>
 </body>
 </html>
