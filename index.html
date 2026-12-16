@@ -2316,6 +2316,147 @@ blip = function(){
   var paper = CAL.querySelector('.paper');
   if(paper) paper.addEventListener('scroll', updatePos, {passive:true});
 })();
+ 
+/* ===== ПАТЧ: Эффектный экран перед письмом — «цифры вместе» ===== */
+(function(){
+  /* Меняй под себя: сколько дней вместе */
+  var TOTAL_DAYS   = 365;
+  var TOTAL_MONTHS = 12;
+  var TOTAL_HOURS  = TOTAL_DAYS * 24;
+  var TOTAL_MIN    = TOTAL_HOURS * 60;
+  var TOTAL_SEC    = TOTAL_MIN * 60;
+
+  function fmt(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+
+  var steps = [
+    { val: fmt(TOTAL_SEC),     label: 'СЕКУНД' },
+    { val: fmt(TOTAL_MIN),     label: 'МИНУТ' },
+    { val: fmt(TOTAL_HOURS),   label: 'ЧАСОВ' },
+    { val: fmt(TOTAL_DAYS),    label: 'ДНЕЙ' },
+    { val: fmt(TOTAL_MONTHS),  label: 'МЕСЯЦЕВ' }
+  ];
+
+  var ov = document.createElement('div');
+  ov.id = 'countdownOv';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;font-family:"Press Start 2P",monospace;opacity:0;transition:opacity .4s ease;cursor:pointer;';
+  document.body.appendChild(ov);
+
+  var box = document.createElement('div');
+  box.style.cssText = 'text-align:center;color:#fff;padding:20px;max-width:92vw;';
+  ov.appendChild(box);
+
+  var timers = [];
+  var idx = 0;
+  var skipped = false;
+  var running = false;
+  var origOpenLetter = openLetter;
+
+  function clearAllTimers(){
+    for(var i=0; i<timers.length; i++) clearTimeout(timers[i]);
+    timers = [];
+  }
+
+  function showStep(){
+    if(skipped || idx >= steps.length){ showFinally(); return; }
+
+    var s = steps[idx++];
+    box.innerHTML = '';
+
+    var num = document.createElement('div');
+    num.textContent = s.val;
+    num.style.cssText = 'font-size:clamp(18px,7vw,54px);color:#ffd23f;text-shadow:0 0 30px rgba(255,210,63,.85),0 0 70px rgba(255,210,63,.45);opacity:0;transform:scale(.4);transition:all .5s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;';
+    box.appendChild(num);
+
+    var lab = document.createElement('div');
+    lab.textContent = s.label;
+    lab.style.cssText = 'font-size:clamp(10px,3vw,16px);color:#fff;margin-top:18px;letter-spacing:4px;opacity:0;transform:translateY(20px);transition:all .5s ease .15s;';
+    box.appendChild(lab);
+
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){
+        num.style.opacity = '1';
+        num.style.transform = 'scale(1)';
+        lab.style.opacity = '1';
+        lab.style.transform = 'translateY(0)';
+      });
+    });
+
+    if(typeof blip === 'function') timers.push(setTimeout(function(){ try{ blip(); }catch(e){} }, 200));
+
+    timers.push(setTimeout(function(){
+      num.style.opacity = '0';
+      num.style.transform = 'scale(1.4)';
+      lab.style.opacity = '0';
+      timers.push(setTimeout(showStep, 400));
+    }, 1500));
+  }
+
+  function showFinally(){
+    if(skipped) return;
+    box.innerHTML = '';
+
+    var word = document.createElement('div');
+    word.textContent = 'ВМЕСТЕ';
+    word.style.cssText = 'font-size:clamp(32px,12vw,72px);color:#ff4d5e;text-shadow:0 0 40px rgba(255,77,94,.9),0 0 80px rgba(255,77,94,.5);opacity:0;transform:scale(.3);transition:all .8s cubic-bezier(.34,1.56,.64,1);';
+    box.appendChild(word);
+
+    var sub = document.createElement('div');
+    sub.textContent = '❤';
+    sub.style.cssText = 'font-size:clamp(40px,14vw,80px);margin-top:22px;opacity:0;transform:scale(0);transition:all .6s cubic-bezier(.34,1.56,.64,1) .4s;';
+    box.appendChild(sub);
+
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){
+        word.style.opacity = '1';
+        word.style.transform = 'scale(1)';
+        sub.style.opacity = '1';
+        sub.style.transform = 'scale(1)';
+      });
+    });
+
+    if(typeof blip === 'function') timers.push(setTimeout(function(){ try{ blip(); }catch(e){} }, 300));
+    if(typeof confetti === 'function') timers.push(setTimeout(function(){ try{ confetti(); }catch(e){} }, 400));
+
+    timers.push(setTimeout(function(){
+      ov.style.opacity = '0';
+      timers.push(setTimeout(function(){
+        ov.style.display = 'none';
+        ov.style.opacity = '0';
+        running = false;
+        if(typeof origOpenLetter === 'function') origOpenLetter();
+      }, 500));
+    }, 2800));
+  }
+
+  function skip(){
+    if(!running || skipped) return;
+    skipped = true;
+    clearAllTimers();
+    ov.style.opacity = '0';
+    setTimeout(function(){
+      ov.style.display = 'none';
+      ov.style.opacity = '0';
+      running = false;
+      if(typeof origOpenLetter === 'function') origOpenLetter();
+    }, 500);
+  }
+
+  ov.addEventListener('click', skip);
+  ov.addEventListener('touchstart', skip, {passive:true});
+
+  openLetter = function(){
+    if(running) return;
+    running = true;
+    skipped = false;
+    idx = 0;
+    clearAllTimers();
+    box.innerHTML = '';
+    ov.style.display = 'flex';
+    ov.style.opacity = '1';
+    ov.offsetHeight;
+    requestAnimationFrame(function(){ showStep(); });
+  };
+})();
 </script>
 </body>
 </html>
