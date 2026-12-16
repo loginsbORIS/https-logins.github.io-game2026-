@@ -2317,9 +2317,8 @@ blip = function(){
   if(paper) paper.addEventListener('scroll', updatePos, {passive:true});
 })();
  
-/* ===== ПАТЧ: Эффектный экран перед письмом — «цифры вместе» ===== */
+/* ===== ПАТЧ: Эффектный экран перед письмом — «цифры вместе» (долгий тап для пропуска) ===== */
 (function(){
-  /* Меняй под себя: сколько дней вместе */
   var TOTAL_DAYS   = 365;
   var TOTAL_MONTHS = 12;
   var TOTAL_HOURS  = TOTAL_DAYS * 24;
@@ -2338,18 +2337,38 @@ blip = function(){
 
   var ov = document.createElement('div');
   ov.id = 'countdownOv';
-  ov.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;font-family:"Press Start 2P",monospace;opacity:0;transition:opacity .4s ease;cursor:pointer;';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;font-family:"Press Start 2P",monospace;opacity:0;transition:opacity .4s ease;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;';
   document.body.appendChild(ov);
 
   var box = document.createElement('div');
   box.style.cssText = 'text-align:center;color:#fff;padding:20px;max-width:92vw;';
   ov.appendChild(box);
 
+  /* Подсказка про долгий тап */
+  var hint = document.createElement('div');
+  hint.textContent = 'держи, чтобы пропустить';
+  hint.style.cssText = 'position:absolute;bottom:9vh;left:0;right:0;text-align:center;color:#888;font-size:9px;letter-spacing:2px;opacity:0;transition:opacity .25s ease;pointer-events:none;font-family:"Press Start 2P",monospace;';
+  ov.appendChild(hint);
+
+  /* Полоска прогресса удержания */
+  var hintBar = document.createElement('div');
+  hintBar.style.cssText = 'position:absolute;bottom:calc(9vh - 16px);left:50%;transform:translateX(-50%);width:86px;height:3px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;';
+  var hintFill = document.createElement('div');
+  hintFill.style.cssText = 'width:0%;height:100%;background:#ffd23f;box-shadow:0 0 6px rgba(255,210,63,.7);';
+  hintBar.appendChild(hintFill);
+  ov.appendChild(hintBar);
+
   var timers = [];
   var idx = 0;
   var skipped = false;
   var running = false;
   var origOpenLetter = openLetter;
+
+  /* Долгий тап */
+  var HOLD_MS = 1000;
+  var pressTimer = null;
+  var pressRAF = null;
+  var pressStart = 0;
 
   function clearAllTimers(){
     for(var i=0; i<timers.length; i++) clearTimeout(timers[i]);
@@ -2428,10 +2447,46 @@ blip = function(){
     }, 2800));
   }
 
+  function clearPress(){
+    if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
+    if(pressRAF){ cancelAnimationFrame(pressRAF); pressRAF = null; }
+    hint.style.opacity = '0';
+    hintFill.style.width = '0%';
+  }
+
+  function pressLoop(){
+    if(!pressTimer) return;
+    var p = Math.min(1, (performance.now() - pressStart) / HOLD_MS);
+    hintFill.style.width = (p * 100) + '%';
+    if(p < 1) pressRAF = requestAnimationFrame(pressLoop);
+  }
+
+  function beginPress(e){
+    if(!running || skipped) return;
+    if(e && e.cancelable) e.preventDefault();
+    pressStart = performance.now();
+    hint.style.opacity = '0.85';
+    hintFill.style.width = '0%';
+    if(pressTimer) clearTimeout(pressTimer);
+    pressTimer = setTimeout(function(){
+      pressTimer = null;
+      try{ if(navigator.vibrate) navigator.vibrate(25); }catch(err){}
+      clearPress();
+      skip();
+    }, HOLD_MS);
+    if(pressRAF) cancelAnimationFrame(pressRAF);
+    pressRAF = requestAnimationFrame(pressLoop);
+  }
+
+  function endPress(){
+    clearPress();
+  }
+
   function skip(){
     if(!running || skipped) return;
     skipped = true;
     clearAllTimers();
+    clearPress();
     ov.style.opacity = '0';
     setTimeout(function(){
       ov.style.display = 'none';
@@ -2441,8 +2496,11 @@ blip = function(){
     }, 500);
   }
 
-  ov.addEventListener('click', skip);
-  ov.addEventListener('touchstart', skip, {passive:true});
+  ov.addEventListener('pointerdown', beginPress);
+  ov.addEventListener('pointerup', endPress);
+  ov.addEventListener('pointercancel', endPress);
+  ov.addEventListener('pointerleave', endPress);
+  ov.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 
   openLetter = function(){
     if(running) return;
@@ -2450,6 +2508,7 @@ blip = function(){
     skipped = false;
     idx = 0;
     clearAllTimers();
+    clearPress();
     box.innerHTML = '';
     ov.style.display = 'flex';
     ov.style.opacity = '1';
