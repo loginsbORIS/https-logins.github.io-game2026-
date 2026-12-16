@@ -2524,21 +2524,34 @@ blip = function(){
   };
 })();
 
-/* ===== ФИНАЛЬНЫЙ ПАТЧ: чистая музыка v3 (без спама 404) ===== */
+/* ===== ФИНАЛЬНЫЙ ПАТЧ: чистая музыка v4 ===== */
 (function(){
-  ['__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
-    if(window[k]){ try{window[k].pause(); window[k].src='';}catch(e){} window[k]={play:function(){},pause:function(){},addEventListener:function(){}}; }
-  });
-  document.querySelectorAll('audio').forEach(function(a){ try{a.pause();}catch(e){} });
+  /* Глушим все старые Audio (в т.ч. потерянные в старых IIFE) */
+  (function(){
+    var desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+    if(desc && desc.set && !desc.set.__v4){
+      var newSet = function(v){
+        if(this === window.__v4_bg || this === window.__v4_day){
+          desc.set.call(this, v);
+        } else {
+          desc.set.call(this, 0);   /* всё остальное — в 0 */
+        }
+      };
+      newSet.__v4 = true;
+      Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+        get: desc.get, set: newSet, configurable: true
+      });
+    }
+  })();
 
   var bg  = new Audio(); bg.loop  = true; bg.preload = 'auto'; bg.volume  = 0;
   var day = new Audio(); day.loop = true; day.preload = 'auto'; day.volume = 0;
+  window.__v4_bg = bg;
+  window.__v4_day = day;
 
   var bgTarget = 0.16, dayTarget = 0.20;
   var stepVol = 0.02, tickMs = 60;
-
-  var started = false;
-  var inMem = false;
+  var started = false, inMem = false;
   var bgVol = 0, dayVol = 0;
   var bgReady = false, dayReady = false;
   var bgLoading = false, dayLoading = false;
@@ -2549,17 +2562,23 @@ blip = function(){
   function bgList(m){ return ['photos/music_' + m + '.mp3', 'photos/music.mp3']; }
   function dayList(m, d){ return ['photos/' + m + '_' + d + '.mp3', 'photos/music_' + m + '.mp3', 'photos/music.mp3']; }
 
-  function loadAudio(audio, list, setLoading, setReady){
+  function loadAudio(audio, list, setLoading, setReady, label){
     setLoading(true); setReady(false);
     audio.pause();
     var idx = 0;
     function tryNext(){
-      if(idx >= list.length){ setLoading(false); setReady(false); return; }
+      if(idx >= list.length){
+        setLoading(false); setReady(false);
+        console.warn('[music] не удалось загрузить: ' + label);
+        return;
+      }
       var src = list[idx++];
       audio.oncanplay = null;
       audio.onerror   = null;
       audio.src = src;
       audio.load();
+      /* Пытаемся стартовать сразу — внутри пользовательского клика */
+      try { audio.play().catch(function(){}); } catch(e){}
       var settled = false;
       function ok(){
         if(settled) return; settled = true;
@@ -2568,6 +2587,7 @@ blip = function(){
       }
       function fail(){
         if(settled) return; settled = true;
+        console.warn('[music] ошибка: ' + src);
         tryNext();
       }
       audio.oncanplay = ok;
@@ -2580,13 +2600,13 @@ blip = function(){
   function setBg(force){
     var m = getM();
     if(!force && (bgLoading || (bgReady && !bg.paused))) return;
-    loadAudio(bg, bgList(m), function(v){bgLoading=v;}, function(v){bgReady=v;});
+    loadAudio(bg, bgList(m), function(v){bgLoading=v;}, function(v){bgReady=v;}, 'bg month '+m);
   }
   function setDay(force){
     var m = getM(), d = getD();
     if(!force && (dayLoading || (dayReady && !day.paused))) return;
     day.currentTime = 0;
-    loadAudio(day, dayList(m, d), function(v){dayLoading=v;}, function(v){dayReady=v;});
+    loadAudio(day, dayList(m, d), function(v){dayLoading=v;}, function(v){dayReady=v;}, 'day '+m+'_'+d);
   }
 
   function applyState(){
