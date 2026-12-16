@@ -2523,6 +2523,146 @@ blip = function(){
     requestAnimationFrame(function(){ showStep(); });
   };
 })();
+ 
+/* ===== ФИНАЛЬНЫЙ ПАТЧ: чистая музыка (фон месяца + песня дня) ===== */
+(function(){
+  /* Гасим старые плееры, если они были */
+  ['__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
+    if(window[k]){
+      try{ window[k].pause(); window[k].src=''; }catch(e){}
+      window[k] = { play:function(){}, pause:function(){}, addEventListener:function(){} };
+    }
+  });
+  document.querySelectorAll('audio').forEach(function(a){ try{a.pause();}catch(e){} });
+
+  var bg  = new Audio(); bg.loop  = true; bg.preload = 'auto'; bg.volume  = 0;
+  var day = new Audio(); day.loop = true; day.preload = 'auto'; day.volume = 0;
+
+  var bgTarget = 0.16, dayTarget = 0.20;
+  var stepVol = 0.02, tickMs = 60;
+  var started = false;
+  var inMem = false;
+  var bgVol = 0, dayVol = 0;
+  var curM = 1, curD = 1;
+  var bgSrcTried = [], daySrcTried = [];
+
+  function getM(){ return (typeof curM !== 'undefined' && curM) ? curM : 1; }
+  function getD(){ return (typeof curD !== 'undefined' && curD) ? curD : 1; }
+
+  function bgList(m){
+    return [
+      'photos/music_' + m + '.mp3',
+      'photos/music.mp3'
+    ];
+  }
+  function dayList(m, d){
+    return [
+      'photos/' + m + '_' + d + '.mp3',
+      'photos/music_' + m + '.mp3',
+      'photos/music.mp3'
+    ];
+  }
+
+  /* Универсальная загрузка с перебором источников */
+  function loadWithFallback(audio, list, idx, onOk){
+    idx = idx || 0;
+    if(idx >= list.length){
+      audio.pause();
+      return;
+    }
+    audio.src = list[idx];
+    audio.load();
+    var done = false;
+    function ok(){
+      if(done) return; done = true;
+      if(onOk) onOk();
+      audio.play().catch(function(){});
+    }
+    function fail(){
+      if(done) return; done = true;
+      loadWithFallback(audio, list, idx + 1, onOk);
+    }
+    audio.oncanplay = ok;
+    audio.onerror   = fail;
+    setTimeout(function(){ if(!done && audio.readyState >= 2) ok(); }, 800);
+  }
+
+  function setBg(force){
+    var m = getM();
+    if(!force && bgSrcTried[0] === m && !bg.paused) return;
+    bgSrcTried = [m];
+    loadWithFallback(bg, bgList(m), 0, null);
+  }
+
+  function setDay(force){
+    var m = getM(), d = getD();
+    if(!force && daySrcTried[0] === m && daySrcTried[1] === d && !day.paused) return;
+    daySrcTried = [m, d];
+    loadWithFallback(day, dayList(m, d), 0, null);
+  }
+
+  function applyState(){
+    if(!started) return;
+    if(inMem){
+      if(bgVol > 0){ bgVol = Math.max(0, bgVol - stepVol); bg.volume = bgVol; }
+      else if(!bg.paused) bg.pause();
+
+      if(dayVol < dayTarget){ dayVol = Math.min(dayTarget, dayVol + stepVol); day.volume = dayVol; }
+      if(day.paused) day.play().catch(function(){});
+    } else {
+      if(dayVol > 0){ dayVol = Math.max(0, dayVol - stepVol); day.volume = dayVol; }
+      else if(!day.paused) day.pause();
+
+      if(bgVol < bgTarget){ bgVol = Math.min(bgTarget, bgVol + stepVol); bg.volume = bgVol; }
+      if(bg.paused) bg.play().catch(function(){});
+    }
+  }
+
+  /* Запуск по первому жесту */
+  function startAudio(){
+    if(started) return;
+    started = true;
+    inMem = (document.querySelector('.screen.on') || {}).id === 'mem';
+    if(inMem){
+      setDay(true);
+    } else {
+      setBg(true);
+    }
+    bg.play().catch(function(){});
+    day.play().catch(function(){});
+    setInterval(applyState, tickMs);
+  }
+  document.addEventListener('click', startAudio, { once: true });
+  document.addEventListener('touchstart', startAudio, { once: true });
+
+  /* Перехват show() — самый надёжный способ поймать любую смену экрана */
+  if(typeof window.show === 'function' || typeof show === 'function'){
+    var origShow = window.show || show;
+    var wrapped = function(id){
+      origShow.apply(null, arguments);
+      var nowMem = (id === 'mem');
+      if(nowMem !== inMem){
+        inMem = nowMem;
+        if(inMem){
+          setDay(true);
+          day.currentTime = 0;
+          day.play().catch(function(){});
+        } else {
+          setBg(true);
+          bg.play().catch(function(){});
+        }
+      } else {
+        /* обновляем трек, если месяц/день сменились без смены типа экрана */
+        if(!inMem) setBg(false);
+        else setDay(false);
+      }
+      if(started) applyState();
+    };
+    try { window.show = wrapped; } catch(e){}
+    try { show = wrapped; } catch(e){}
+  }
+
+})();
 </script>
 </body>
 </html>
