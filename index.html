@@ -2523,13 +2523,11 @@ blip = function(){
     requestAnimationFrame(function(){ showStep(); });
   };
 })();
-/* ===== ФИНАЛЬНЫЙ ПАТЧ: чистая музыка v2 (фон месяца + песня дня) ===== */
+
+/* ===== ФИНАЛЬНЫЙ ПАТЧ: чистая музыка v3 (без спама 404) ===== */
 (function(){
   ['__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
-    if(window[k]){
-      try{ window[k].pause(); window[k].src=''; }catch(e){}
-      window[k] = { play:function(){}, pause:function(){}, addEventListener:function(){} };
-    }
+    if(window[k]){ try{window[k].pause(); window[k].src='';}catch(e){} window[k]={play:function(){},pause:function(){},addEventListener:function(){}}; }
   });
   document.querySelectorAll('audio').forEach(function(a){ try{a.pause();}catch(e){} });
 
@@ -2538,57 +2536,57 @@ blip = function(){
 
   var bgTarget = 0.16, dayTarget = 0.20;
   var stepVol = 0.02, tickMs = 60;
+
   var started = false;
   var inMem = false;
   var bgVol = 0, dayVol = 0;
-  var currentBgSrc = '', currentDaySrc = '';
+  var bgReady = false, dayReady = false;
+  var bgLoading = false, dayLoading = false;
 
   function getM(){ return (typeof curM !== 'undefined' && curM) ? curM : 1; }
   function getD(){ return (typeof curD !== 'undefined' && curD) ? curD : 1; }
 
-  function bgCandidates(m){ return ['photos/music_' + m + '.mp3', 'photos/music.mp3']; }
-  function dayCandidates(m, d){ return ['photos/' + m + '_' + d + '.mp3', 'photos/music_' + m + '.mp3', 'photos/music.mp3']; }
+  function bgList(m){ return ['photos/music_' + m + '.mp3', 'photos/music.mp3']; }
+  function dayList(m, d){ return ['photos/' + m + '_' + d + '.mp3', 'photos/music_' + m + '.mp3', 'photos/music.mp3']; }
 
-  function loadAudio(audio, candidates, onDone){
+  function loadAudio(audio, list, setLoading, setReady){
+    setLoading(true); setReady(false);
+    audio.pause();
     var idx = 0;
     function tryNext(){
-      if(idx >= candidates.length){ onDone(false); return; }
-      var src = candidates[idx++];
+      if(idx >= list.length){ setLoading(false); setReady(false); return; }
+      var src = list[idx++];
       audio.oncanplay = null;
       audio.onerror   = null;
       audio.src = src;
       audio.load();
       var settled = false;
-      function ok(){ if(settled) return; settled=true; onDone(true, src); }
-      function fail(){ if(settled) return; settled=true; tryNext(); }
+      function ok(){
+        if(settled) return; settled = true;
+        setLoading(false); setReady(true);
+        audio.play().catch(function(){});
+      }
+      function fail(){
+        if(settled) return; settled = true;
+        tryNext();
+      }
       audio.oncanplay = ok;
       audio.onerror   = fail;
-      setTimeout(function(){ if(!settled && audio.readyState >= 2) ok(); }, 800);
+      setTimeout(function(){ if(!settled && audio.readyState >= 2) ok(); }, 1000);
     }
     tryNext();
   }
 
   function setBg(force){
     var m = getM();
-    var first = bgCandidates(m)[0];
-    if(!force && currentBgSrc === first) return;
-    currentBgSrc = first;
-    loadAudio(bg, bgCandidates(m), function(ok, src){
-      if(ok){ currentBgSrc = src; if(!inMem && started){ bg.play().catch(function(){}); } }
-      else { bg.pause(); }
-    });
+    if(!force && (bgLoading || (bgReady && !bg.paused))) return;
+    loadAudio(bg, bgList(m), function(v){bgLoading=v;}, function(v){bgReady=v;});
   }
-
   function setDay(force){
     var m = getM(), d = getD();
-    var first = dayCandidates(m, d)[0];
-    if(!force && currentDaySrc === first) return;
-    currentDaySrc = first;
+    if(!force && (dayLoading || (dayReady && !day.paused))) return;
     day.currentTime = 0;
-    loadAudio(day, dayCandidates(m, d), function(ok, src){
-      if(ok){ currentDaySrc = src; if(inMem && started){ day.play().catch(function(){}); } }
-      else { day.pause(); }
-    });
+    loadAudio(day, dayList(m, d), function(v){dayLoading=v;}, function(v){dayReady=v;});
   }
 
   function applyState(){
@@ -2597,14 +2595,18 @@ blip = function(){
       if(bgVol > 0){ bgVol = Math.max(0, bgVol - stepVol); bg.volume = bgVol; }
       else if(!bg.paused) bg.pause();
 
-      if(dayVol < dayTarget){ dayVol = Math.min(dayTarget, dayVol + stepVol); day.volume = dayVol; }
-      if(day.paused && currentDaySrc) day.play().catch(function(){});
+      if(dayReady && !dayLoading){
+        if(dayVol < dayTarget){ dayVol = Math.min(dayTarget, dayVol + stepVol); day.volume = dayVol; }
+        if(day.paused) day.play().catch(function(){});
+      }
     } else {
       if(dayVol > 0){ dayVol = Math.max(0, dayVol - stepVol); day.volume = dayVol; }
       else if(!day.paused) day.pause();
 
-      if(bgVol < bgTarget){ bgVol = Math.min(bgTarget, bgVol + stepVol); bg.volume = bgVol; }
-      if(bg.paused && currentBgSrc) bg.play().catch(function(){});
+      if(bgReady && !bgLoading){
+        if(bgVol < bgTarget){ bgVol = Math.min(bgTarget, bgVol + stepVol); bg.volume = bgVol; }
+        if(bg.paused) bg.play().catch(function(){});
+      }
     }
   }
 
@@ -2612,7 +2614,7 @@ blip = function(){
     if(started) return;
     started = true;
     inMem = (document.querySelector('.screen.on') || {}).id === 'mem';
-    if(inMem){ setDay(true); } else { setBg(true); }
+    if(inMem) setDay(true); else setBg(true);
     setInterval(applyState, tickMs);
   }
   document.addEventListener('click', startAudio, { once: true });
@@ -2624,10 +2626,9 @@ blip = function(){
     var nowMem = (id === 'mem');
     if(nowMem !== inMem){
       inMem = nowMem;
-      if(inMem){ setDay(true); } else { setBg(true); }
+      if(inMem) setDay(true); else setBg(true);
     } else {
-      if(!inMem) setBg(false);
-      else setDay(false);
+      if(!inMem) setBg(false); else setDay(false);
     }
     if(started) applyState();
   };
