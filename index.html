@@ -1974,7 +1974,7 @@ blip = function(){
   };
 })();
 
-/* ===== ПАТЧ: Персонажи идут по календарю + музыка ===== */
+/* ===== ПАТЧ: Персонажи медленно идут по календарю + музыка ===== */
 (function(){
   /* ---------- Музыка ---------- */
   if(!window.__bgmFinal){
@@ -2008,21 +2008,17 @@ blip = function(){
     document.addEventListener('touchstart', startAudio, { once: true });
   }
 
-  /* ---------- Удаление старых канвасов ---------- */
-  ['calPair','calPairNew','calPairFinal','calPairImg'].forEach(function(id){
-    var el = document.getElementById(id);
-    if(el){
-      if(id === 'calPair'){ el.width = 1; el.height = 1; el.style.display = 'none'; }
-      else if(el.parentNode){ el.parentNode.removeChild(el); }
-    }
-  });
+  /* ---------- Скрыть старые канвасы ---------- */
+  var st = document.createElement('style');
+  st.textContent = '#calPair,#calPairNew,#calPairFinal,#calPairImg,#calPairWalk{display:none!important}';
+  document.head.appendChild(st);
 
-  var CAL  = document.getElementById('cal');
+  var CAL = document.getElementById('cal');
   var GRID = document.getElementById('calGrid');
   if(!CAL || !GRID) return;
 
   var pairC = document.createElement('canvas');
-  pairC.id = 'calPairWalk';
+  pairC.id = 'calPairWalkV2';
   pairC.width = 140; pairC.height = 150;
   pairC.style.cssText = 'position:absolute;width:140px;height:150px;pointer-events:none;z-index:10;display:none';
   CAL.appendChild(pairC);
@@ -2097,8 +2093,6 @@ blip = function(){
       c.imageSmoothingEnabled=false;
       c.drawImage(sp,Math.round(dx),Math.round(dy),Math.round(dw),Math.round(dh));
     };
-
-    if(CAL.classList.contains('on')) setTimeout(startWalking, 30);
   }
 
   function loadPair(){
@@ -2116,55 +2110,93 @@ blip = function(){
 
   /* ---------- Ходьба ---------- */
   var walk = null;
+  var STEP_MS = 350; /* мс на клетку */
 
   function startWalking(){
     if(!CAL || !CAL.classList.contains('on')) return;
     if(walk && !walk.finished) return;
-    var curCells=GRID.querySelectorAll('.day.cur');
-    if(!curCells.length){ walk=null; return; }
-    var targetCell=curCells[0];
-    var targetDay=parseInt(targetCell.querySelector('span').textContent,10);
-    var M=CFG.months[curM-1];
-    var md=M.days.find(function(x){return x.d===targetDay;});
+
+    var curCells = GRID.querySelectorAll('.day.cur');
+    if(!curCells.length){ pairC.style.display='none'; walk=null; return; }
+    var targetCell = curCells[0];
+    var targetDay = parseInt(targetCell.querySelector('span').textContent, 10);
+    var M = CFG.months[curM-1];
+    var md = M.days.find(function(x){ return x.d === targetDay; });
     if(!md){ walk=null; return; }
 
     targetCell.classList.remove('cur');
-    targetCell.onclick=function(){ if(typeof toast==='function') toast('Персонажи идут… 👣'); };
+    targetCell.onclick = function(){ if(typeof toast==='function') toast('Идут к тебе… 👣'); };
 
-    var days=Array.from(GRID.querySelectorAll('.day'));
-    var targetIdx=days.indexOf(targetCell);
-    if(targetIdx<0){ walk=null; return; }
-    var points=days.slice(0,targetIdx+1).map(function(el){
-      var r=el.getBoundingClientRect(), pr=CAL.getBoundingClientRect();
-      return { x:r.left-pr.left+r.width/2, y:r.top-pr.top+r.height/2 };
-    });
-    if(points.length<2){ walk=null; return; }
+    var days = Array.from(GRID.querySelectorAll('.day'));
+    var targetIdx = days.indexOf(targetCell);
+    if(targetIdx < 0){ walk=null; return; }
 
-    walk={ points:points, startedAt:performance.now(), stepMs:60, targetCell:targetCell, md:md, finished:false };
-    var p0=points[0];
-    pairC.style.display='block';
-    pairC.style.left=(p0.x-pairC.width/2)+'px';
-    pairC.style.top =(p0.y-pairC.height+6)+'px';
+    /* Стартуем с последнего пройденного дня (если есть), иначе с 1-го */
+    var startIdx = 0;
+    var doneDays = Array.from(GRID.querySelectorAll('.day.done'));
+    if(doneDays.length){
+      var lastDone = doneDays[doneDays.length - 1];
+      var lastDoneDay = parseInt(lastDone.querySelector('span').textContent, 10);
+      for(var i=0; i<days.length; i++){
+        var sp = days[i].querySelector('span');
+        if(sp && parseInt(sp.textContent,10) === lastDoneDay && i < targetIdx){
+          startIdx = i; break;
+        }
+      }
+    }
+
+    var points = [];
+    for(var i=startIdx; i<=targetIdx; i++){
+      var r = days[i].getBoundingClientRect();
+      var pr = CAL.getBoundingClientRect();
+      points.push({ x: r.left - pr.left + r.width/2, y: r.top - pr.top + r.height/2 });
+    }
+
+    if(points.length < 2){
+      walk = null;
+      targetCell.classList.add('cur');
+      targetCell.onclick = (function(md){ return function(){ blip(); openMem(md); }; })(md);
+      var p0 = points[0];
+      pairC.style.display = 'block';
+      pairC.style.left = (p0.x - pairC.width/2) + 'px';
+      pairC.style.top  = (p0.y - pairC.height + 6) + 'px';
+      return;
+    }
+
+    walk = {
+      points: points,
+      startedAt: performance.now(),
+      stepMs: STEP_MS,
+      targetCell: targetCell,
+      md: md,
+      finished: false,
+      lastBlipStep: -1
+    };
+    pairC.style.display = 'block';
+    var p0 = points[0];
+    pairC.style.left = (p0.x - pairC.width/2) + 'px';
+    pairC.style.top  = (p0.y - pairC.height + 6) + 'px';
   }
 
   function updatePos(){
     if(walk && !walk.finished) return;
-    var curCells=GRID.querySelectorAll('.day.cur');
+    var curCells = GRID.querySelectorAll('.day.cur');
     if(!curCells.length){ pairC.style.display='none'; return; }
-    var cur=curCells[0];
-    pairC.style.display='block';
-    var r=cur.getBoundingClientRect(), pr=CAL.getBoundingClientRect();
-    var left=r.left-pr.left+r.width/2-pairC.width/2;
-    var top =r.top-pr.top-pairC.height+10;
-    if(left<4) left=4;
-    if(left+pairC.width>pr.width-4) left=pr.width-pairC.width-4;
-    if(top<4) top=4;
-    pairC.style.left=left+'px'; pairC.style.top=top+'px';
+    var cur = curCells[0];
+    pairC.style.display = 'block';
+    var r = cur.getBoundingClientRect(), pr = CAL.getBoundingClientRect();
+    var left = r.left - pr.left + r.width/2 - pairC.width/2;
+    var top  = r.top - pr.top - pairC.height + 10;
+    if(left < 4) left = 4;
+    if(left + pairC.width > pr.width - 4) left = pr.width - pairC.width - 4;
+    if(top < 4) top = 4;
+    pairC.style.left = left + 'px';
+    pairC.style.top  = top + 'px';
   }
 
-  /* ---------- Рисование ---------- */
-  var dust=[], lastStep=-1;
-  function spawnDust(cw,ch){
+  /* ---------- Отрисовка ---------- */
+  var dust = [], lastStep = -1;
+  function spawnDust(cw, ch){
     for(var i=0;i<3;i++){
       dust.push({ x:cw*(0.2+Math.random()*0.6), y:ch-2-Math.random()*4,
         vx:-1.2-Math.random()*1.8, vy:-0.4-Math.random()*0.8,
@@ -2210,7 +2242,6 @@ blip = function(){
       pcx.drawImage(tightC, 0,legStart,W0,H0-legStart, 0,0,cw,legH);
       pcx.restore();
     } else if(typeof SPR!=='undefined' && SPR.vova){
-      /* fallback — рисуем пиксельных */
       var CELL=3;
       function drawMini(who,ox,oy){
         var m=SPR[who], p=PAL[who]; if(!m) return;
@@ -2234,28 +2265,34 @@ blip = function(){
     if(CAL && CAL.classList.contains('on')){
       var walking = !!(walk && !walk.finished);
       if(walking){
-        var elapsed=performance.now()-walk.startedAt;
-        var totalSteps=walk.points.length-1;
-        var totalDur=walk.stepMs*totalSteps;
-        var progress=elapsed/totalDur;
-        if(progress>=1){
-          walk.finished=true;
+        var elapsed = performance.now() - walk.startedAt;
+        var totalSteps = walk.points.length - 1;
+        var totalDur = walk.stepMs * totalSteps;
+        var progress = elapsed / totalDur;
+        if(progress >= 1){
+          walk.finished = true;
           walk.targetCell.classList.add('cur');
-          walk.targetCell.onclick=(function(md){ return function(){ blip(); openMem(md); }; })(walk.md);
-          var p=walk.points[walk.points.length-1];
-          pairC.style.left=(p.x-pairC.width/2)+'px';
-          pairC.style.top =(p.y-pairC.height+6)+'px';
+          walk.targetCell.onclick = (function(md){ return function(){ blip(); openMem(md); }; })(walk.md);
+          var p = walk.points[walk.points.length-1];
+          pairC.style.left = (p.x - pairC.width/2) + 'px';
+          pairC.style.top  = (p.y - pairC.height + 6) + 'px';
           if(typeof blip==='function') blip();
         } else {
-          var stepFloat=progress*totalSteps;
-          var stepInt=Math.floor(stepFloat);
-          var stepFrac=stepFloat-stepInt;
-          var p0=walk.points[stepInt];
-          var p1=walk.points[Math.min(stepInt+1,walk.points.length-1)];
-          var curX=p0.x+(p1.x-p0.x)*stepFrac;
-          var curY=p0.y+(p1.y-p0.y)*stepFrac;
-          pairC.style.left=(curX-pairC.width/2)+'px';
-          pairC.style.top =(curY-pairC.height+6)+'px';
+          var stepFloat = progress * totalSteps;
+          var stepInt = Math.floor(stepFloat);
+          var stepFrac = stepFloat - stepInt;
+          var p0 = walk.points[stepInt];
+          var p1 = walk.points[Math.min(stepInt+1, walk.points.length-1)];
+          var curX = p0.x + (p1.x - p0.x) * stepFrac;
+          var hop = -Math.sin(stepFrac * Math.PI) * 12;
+          var curY = p0.y + (p1.y - p0.y) * stepFrac + hop;
+          pairC.style.left = (curX - pairC.width/2) + 'px';
+          pairC.style.top  = (curY - pairC.height + 6) + 'px';
+
+          if(stepInt > walk.lastBlipStep){
+            walk.lastBlipStep = stepInt;
+            if(typeof blip==='function') blip();
+          }
         }
       } else {
         updatePos();
@@ -2270,8 +2307,9 @@ blip = function(){
   var origOpenCal = openCal;
   openCal = function(){
     walk = null;
+    pairC.style.display = 'none';
     origOpenCal();
-    setTimeout(startWalking, 80);
+    requestAnimationFrame(function(){ startWalking(); });
   };
 
   window.addEventListener('resize', updatePos);
