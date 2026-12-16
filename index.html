@@ -2289,7 +2289,7 @@ PAL.samira = {
 /* ===== ПАТЧ: Персонажи по референсу + живые в календаре ===== */
 (function(){
 
-  /* ---------- Новые спрайты 14×22 / 14×20 ---------- */
+  /* ---------- Спрайты ---------- */
   SPR.vova = [
     '...HH..HH.....',
     '..HHHHHHHHH...',
@@ -2349,7 +2349,7 @@ PAL.samira = {
     C:'#d0d4e0', c:'#8e94a6', K:'#202028'
   };
 
-  /* ---------- drawGuy для карты (с обводкой и кэшем) ---------- */
+  /* ---------- drawGuy для карты (с обводкой) ---------- */
   (function(){
     var cache = {};
     function build(who, s){
@@ -2363,7 +2363,7 @@ PAL.samira = {
 
       x.fillStyle = '#14131a';
       for (var r=0; r<h; r++) for (var i=0; i<w; i++){
-        if (m[r][i] === '.') continue;
+        if (m[r][i] === '.' || m[r][i] === undefined) continue;
         var px = (i+1)*s, py = (r+1)*s;
         x.fillRect(px-s,py,s,s); x.fillRect(px+s,py,s,s);
         x.fillRect(px,py-s,s,s); x.fillRect(px,py+s,s,s);
@@ -2372,7 +2372,7 @@ PAL.samira = {
       }
       for (var r=0; r<h; r++) for (var i=0; i<w; i++){
         var ch = m[r][i];
-        if (ch === '.') continue;
+        if (ch === '.' || ch === undefined) continue;
         x.fillStyle = p[ch] || '#888';
         x.fillRect((i+1)*s, (r+1)*s, s, s);
       }
@@ -2393,8 +2393,6 @@ PAL.samira = {
   var GRID = document.getElementById('calGrid');
   var CAL  = document.getElementById('cal');
 
-  /* Прячем старую пару, но оставляем элемент с id="calPair",
-     чтобы старые части кода не ломались */
   var oldPair = document.getElementById('calPair');
   var style = document.createElement('style');
   style.textContent = '#calPair{display:none!important}';
@@ -2405,19 +2403,11 @@ PAL.samira = {
     oldPair.style.display = 'none';
   }
 
-  /* Новый канвас для живой пары */
   var pairC = document.createElement('canvas');
   pairC.id = 'calPairNew';
-  pairC.className = 'calpair';
   pairC.width = W;
   pairC.height = H;
-  pairC.style.width = W + 'px';
-  pairC.style.height = H + 'px';
-  pairC.style.position = 'absolute';
-  pairC.style.pointerEvents = 'none';
-  pairC.style.zIndex = '10';
-  pairC.style.display = 'none';
-  pairC.style.transition = 'top .22s ease, left .22s ease';
+  pairC.style.cssText = 'position:absolute;width:'+W+'px;height:'+H+'px;pointer-events:none;z-index:10;display:none;transition:top .22s ease,left .22s ease';
   (CAL || document.body).appendChild(pairC);
   var pcx = pairC.getContext('2d');
   pcx.imageSmoothingEnabled = false;
@@ -2431,14 +2421,200 @@ PAL.samira = {
     x.imageSmoothingEnabled = false;
     x.fillStyle = '#14131a';
     for (var r=0; r<h; r++) for (var i=0; i<w; i++){
-      if (rows[r][i] === '.') continue;
+      if (rows[r][i] === '.' || rows[r][i] === undefined) continue;
       var px = (i+1)*scale, py = (r+1)*scale;
       x.fillRect(px-scale,py,scale,scale); x.fillRect(px+scale,py,scale,scale);
       x.fillRect(px,py-scale,scale,scale); x.fillRect(px,py+scale,scale,scale);
       x.fillRect(px-scale,py-scale,scale,scale); x.fillRect(px+scale,py-scale,scale,scale);
       x.fillRect(px-scale,py+scale,scale,scale); x.fillRect(px+scale,py+scale,scale,scale);
     }
-    for (var r=0
+    for (var r=0; r<h; r++) for (var i=0; i<w; i++){
+      var ch = rows[r][i];
+      if (ch === '.' || ch === undefined) continue;
+      x.fillStyle = pal[ch] || '#888';
+      x.fillRect((i+1)*scale, (r+1)*scale, scale, scale);
+    }
+    return c;
+  }
+
+  function makeMini(rows, pal, scale, c0, c1, r0, r1, skipFn){
+    var c = document.createElement('canvas');
+    c.width = ((c1-c0+1) + 2) * scale;
+    c.height = ((r1-r0+1) + 2) * scale;
+    var x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    x.fillStyle = '#14131a';
+    for (var r=r0; r<=r1; r++) for (var i=c0; i<=c1; i++){
+      if (skipFn && skipFn(r,i)) continue;
+      if (!rows[r] || rows[r][i] === '.' || rows[r][i] === undefined) continue;
+      var px = (i - c0 + 1) * scale, py = (r - r0 + 1) * scale;
+      x.fillRect(px-scale,py,scale,scale); x.fillRect(px+scale,py,scale,scale);
+      x.fillRect(px,py-scale,scale,scale); x.fillRect(px,py+scale,scale,scale);
+      x.fillRect(px-scale,py-scale,scale,scale); x.fillRect(px+scale,py-scale,scale,scale);
+      x.fillRect(px-scale,py+scale,scale,scale); x.fillRect(px+scale,py+scale,scale,scale);
+    }
+    for (var r=r0; r<=r1; r++) for (var i=c0; i<=c1; i++){
+      if (skipFn && skipFn(r,i)) continue;
+      if (!rows[r] || rows[r][i] === '.' || rows[r][i] === undefined) continue;
+      var ch = rows[r][i];
+      x.fillStyle = pal[ch] || '#888';
+      x.fillRect((i - c0 + 1)*scale, (r - r0 + 1)*scale, scale, scale);
+    }
+    return c;
+  }
+
+  /* Тело Самиры без хвостиков, но с щёчками */
+  var samBodyRows = SPR.samira.map(function(row, r){
+    if (r > 9) return row;
+    var arr = row.split('');
+    for (var i=0; i<arr.length; i++){
+      if ((i>=1 && i<=3) || (i>=10 && i<=12)){
+        if (r === 6 && (i === 3 || i === 10)) continue;
+        arr[i] = '.';
+      }
+    }
+    return arr.join('');
+  });
+
+  var vovaSpr  = makeSprite(SPR.vova, PAL.vova, CELL);
+  var samBody  = makeSprite(samBodyRows, PAL.samira, CELL);
+  var samTailL = makeMini(SPR.samira, PAL.samira, CELL, 1, 3, 0, 9, function(r,i){ return r===6 && i===3; });
+  var samTailR = makeMini(SPR.samira, PAL.samira, CELL, 10, 12, 0, 9, function(r,i){ return r===6 && i===10; });
+
+  function findCur(){
+    if (!GRID) return null;
+    for (var i=0; i<GRID.children.length; i++){
+      var el = GRID.children[i];
+      if (el.classList && el.classList.contains('cur')) return el;
+    }
+    return null;
+  }
+
+  function updatePos(){
+    if (!CAL || !pairC) return;
+    var cur = findCur();
+    if (!cur){
+      pairC.style.display = 'none';
+      return;
+    }
+    pairC.style.display = 'block';
+    var r  = cur.getBoundingClientRect();
+    var pr = CAL.getBoundingClientRect();
+    var left = r.left - pr.left + r.width/2 - W/2;
+    var top  = r.top - pr.top - H + 16;
+    if (left < 6) left = 6;
+    if (left + W > pr.width - 6) left = pr.width - W - 6;
+    if (top < 6) top = 6;
+    pairC.style.left = left + 'px';
+    pairC.style.top  = top + 'px';
+  }
+
+  function drawHeartPixel(ctx, x, y, s, col){
+    var m = ['.RR.RR.','RRRRRRR','RRRRRRR','.RRRRR.','..RRR..','...R...'];
+    ctx.fillStyle = col;
+    for (var r=0; r<m.length; r++) for (var i=0; i<m[r].length; i++)
+      if (m[r][i] === 'R') ctx.fillRect(x + i*s, y + r*s, s, s);
+  }
+
+  function drawFrame(t){
+    pcx.clearRect(0, 0, W, H);
+
+    var groundY = 98;
+    var bobV = Math.sin(t/380) * 4;
+    var bobS = Math.sin(t/380 + Math.PI) * 4;
+
+    var shV = 26 - Math.abs(bobV)*0.8;
+    var shS = 26 - Math.abs(bobS)*0.8;
+    pcx.fillStyle = 'rgba(0,0,0,.28)';
+    pcx.beginPath(); pcx.ellipse(42, groundY+4, shV, 5, 0, 0, 6.29); pcx.fill();
+    pcx.beginPath(); pcx.ellipse(106, groundY+4, shS, 5, 0, 0, 6.29); pcx.fill();
+
+    var vovaX = 14;
+    var vovaY = groundY - SPR.vova.length*CELL + bobV;
+    var samX  = 78;
+    var samY  = groundY - SPR.samira.length*CELL + bobS;
+
+    pcx.drawImage(vovaSpr, vovaX - CELL, vovaY - CELL);
+
+    var swayL = Math.round(Math.sin(t/300) * 3);
+    var swayR = Math.round(Math.sin(t/300 + 0.9) * 3);
+    pcx.drawImage(samTailL, samX + 1*CELL + swayL - CELL, samY - CELL);
+    pcx.drawImage(samTailR, samX + 10*CELL + swayR - CELL, samY - CELL);
+    pcx.drawImage(samBody, samX - CELL, samY - CELL);
+
+    /* Моргание */
+    var bV = (t % 3600);
+    if (bV > 3420 && bV < 3560){
+      [4,5,8,9].forEach(function(c){
+        pcx.fillStyle = PAL.vova.S;
+        pcx.fillRect(vovaX + c*CELL, vovaY + 6*CELL, CELL, CELL);
+      });
+      [4,5,8,9].forEach(function(c){
+        pcx.fillStyle = '#2a2428';
+        pcx.fillRect(vovaX + c*CELL, vovaY + 7*CELL - 1, CELL, 1);
+      });
+    }
+    var bS = ((t + 1400) % 4000);
+    if (bS > 3800 && bS < 3940){
+      [4,5,8,9].forEach(function(c){
+        pcx.fillStyle = PAL.samira.S;
+        pcx.fillRect(samX + c*CELL, samY + 6*CELL, CELL, CELL);
+      });
+      [4,5,8,9].forEach(function(c){
+        pcx.fillStyle = '#2a2428';
+        pcx.fillRect(samX + c*CELL, samY + 7*CELL - 1, CELL, 1);
+      });
+    }
+
+    /* Сердечко */
+    var heartX = 72, heartY = 62;
+    var hp = 1 + 0.18*Math.sin(t/300);
+    var gr = pcx.createRadialGradient(heartX, heartY, 0, heartX, heartY, 28);
+    gr.addColorStop(0, 'rgba(255,77,94,.32)');
+    gr.addColorStop(1, 'rgba(255,77,94,0)');
+    pcx.fillStyle = gr;
+    pcx.beginPath(); pcx.arc(heartX, heartY, 28, 0, 6.29); pcx.fill();
+
+    var hs = 2.6 * hp;
+    drawHeartPixel(pcx, heartX - 3.5*hs, heartY - 3*hs, hs, '#ff4d5e');
+
+    /* Искорки */
+    for (var i=0; i<4; i++){
+      var ang = t/500 + i*(Math.PI/2);
+      var rad = 18 + Math.sin(t/200 + i)*3;
+      var px = heartX + Math.cos(ang)*rad;
+      var py = heartY + Math.sin(ang)*rad;
+      var al = 0.45 + 0.45*Math.sin(t/150 + i*1.5);
+      pcx.fillStyle = 'rgba(255,210,63,' + al.toFixed(2) + ')';
+      pcx.beginPath(); pcx.arc(px, py, 1.5, 0, 6.29); pcx.fill();
+    }
+  }
+
+  function loop(t){
+    if (CAL && CAL.classList.contains('on')){
+      updatePos();
+      drawFrame(t);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  var paper = CAL ? CAL.querySelector('.paper') : null;
+  if (paper) paper.addEventListener('scroll', updatePos, {passive:true});
+  window.addEventListener('resize', updatePos);
+
+  var prevOpenCal = openCal;
+  openCal = function(){
+    prevOpenCal();
+    setTimeout(updatePos, 50);
+  };
+  if (GRID) GRID.addEventListener('click', function(){ setTimeout(updatePos, 40); });
+  var bp = document.getElementById('btnPrev');
+  var bn = document.getElementById('btnNext');
+  if (bp) bp.addEventListener('click', function(){ setTimeout(updatePos, 60); });
+  if (bn) bn.addEventListener('click', function(){ setTimeout(updatePos, 60); });
+
+})();
 </script>
 </body>
 </html>
