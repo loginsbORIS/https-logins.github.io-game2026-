@@ -2286,6 +2286,159 @@ PAL.samira = {
   document.addEventListener('touchstart', start, { once: true });
 })();
 
+/* ===== ПАТЧ: Персонажи по референсу + живые в календаре ===== */
+(function(){
+
+  /* ---------- Новые спрайты 14×22 / 14×20 ---------- */
+  SPR.vova = [
+    '...HH..HH.....',
+    '..HHHHHHHHH...',
+    '.HHHHHHHHHHHH.',
+    '.HHHHSSSSHHHH.',
+    '.HHHSSSSSSHHH.',
+    '.HHdSSddSSdHH.',
+    '.HHSEESSEESHH.',
+    '.HHSSSSSSSSHH.',
+    '..HSSSMMSSSH..',
+    '...HSSSSSSH...',
+    '....sSSSSs....',
+    '..WCCsSSsCCW..',
+    '.WWWWWWWWWWWW.',
+    'WWwWWWWWWWWwWW',
+    'WWwWWWWWWWWwWW',
+    '.WwWWWWWWWWwW.',
+    '.SWwWWWWWWwWS.',
+    '.SJJJJJJJJJJS.',
+    '..JJJJJJJJJJ..',
+    '..JJJj..jJJJ..',
+    '..JJJj..jJJJ..',
+    '..KKK....KKK..'
+  ];
+
+  SPR.samira = [
+    '..YY......YY..',
+    '.GGY.YYYY.YGG.',
+    '.YYY.YYYY.YYY.',
+    '..YY.YYYY.YY..',
+    '...YYYYYYYY...',
+    '...YSSSSSSY...',
+    '.YYSEESSEESYY.',
+    '.YYYSSSSSSYYY.',
+    '..YYSSMMSSYY..',
+    '...y.SSSS.y...',
+    '.....sSSs.....',
+    '....CCCCCC....',
+    '..SSBBBBBBSS..',
+    '.BBBBBCCBBBBB.',
+    '.BBBB.BB.BBBB.',
+    '.cCCCCCCCCCCc.',
+    '..BBBBBBBBBB..',
+    '..bBbBBBBbBb..',
+    '..SSs....sSS..',
+    '..KKK....KKK..'
+  ];
+
+  PAL.vova = {
+    H:'#14161e', S:'#eed2be', s:'#cfa993', E:'#181a22', d:'#3e404c',
+    M:'#a87c72', W:'#d6dbe4', w:'#b0b7c4', C:'#f2f5fa',
+    J:'#263856', j:'#1a283f', K:'#181a20'
+  };
+  PAL.samira = {
+    Y:'#e8c660', y:'#c29c3e', G:'#3a7a58', S:'#f6e0d4', s:'#dcb8a8',
+    E:'#6e8ea2', M:'#c47a7a', B:'#16161c', b:'#2a2a34',
+    C:'#d0d4e0', c:'#8e94a6', K:'#202028'
+  };
+
+  /* ---------- drawGuy для карты (с обводкой и кэшем) ---------- */
+  (function(){
+    var cache = {};
+    function build(who, s){
+      var m = SPR[who], p = PAL[who];
+      var w = m[0].length, h = m.length;
+      var c = document.createElement('canvas');
+      c.width = (w + 2) * s;
+      c.height = (h + 2) * s;
+      var x = c.getContext('2d');
+      x.imageSmoothingEnabled = false;
+
+      x.fillStyle = '#14131a';
+      for (var r=0; r<h; r++) for (var i=0; i<w; i++){
+        if (m[r][i] === '.') continue;
+        var px = (i+1)*s, py = (r+1)*s;
+        x.fillRect(px-s,py,s,s); x.fillRect(px+s,py,s,s);
+        x.fillRect(px,py-s,s,s); x.fillRect(px,py+s,s,s);
+        x.fillRect(px-s,py-s,s,s); x.fillRect(px+s,py-s,s,s);
+        x.fillRect(px-s,py+s,s,s); x.fillRect(px+s,py+s,s,s);
+      }
+      for (var r=0; r<h; r++) for (var i=0; i<w; i++){
+        var ch = m[r][i];
+        if (ch === '.') continue;
+        x.fillStyle = p[ch] || '#888';
+        x.fillRect((i+1)*s, (r+1)*s, s, s);
+      }
+      return c;
+    }
+    drawGuy = function(c, x, y, s, who, bob){
+      bob = bob || 0;
+      var key = who + '_' + s;
+      var sp = cache[key] || (cache[key] = build(who, s));
+      var m = SPR[who];
+      var shiftUp = (m.length - 14) * s;
+      c.drawImage(sp, Math.round(x - s), Math.round(y - s - shiftUp + bob));
+    };
+  })();
+
+  /* ---------- Живая пара в календаре ---------- */
+  var W = 148, H = 112, CELL = 4;
+  var GRID = document.getElementById('calGrid');
+  var CAL  = document.getElementById('cal');
+
+  /* Прячем старую пару, но оставляем элемент с id="calPair",
+     чтобы старые части кода не ломались */
+  var oldPair = document.getElementById('calPair');
+  var style = document.createElement('style');
+  style.textContent = '#calPair{display:none!important}';
+  document.head.appendChild(style);
+  if (oldPair){
+    oldPair.width = 1;
+    oldPair.height = 1;
+    oldPair.style.display = 'none';
+  }
+
+  /* Новый канвас для живой пары */
+  var pairC = document.createElement('canvas');
+  pairC.id = 'calPairNew';
+  pairC.className = 'calpair';
+  pairC.width = W;
+  pairC.height = H;
+  pairC.style.width = W + 'px';
+  pairC.style.height = H + 'px';
+  pairC.style.position = 'absolute';
+  pairC.style.pointerEvents = 'none';
+  pairC.style.zIndex = '10';
+  pairC.style.display = 'none';
+  pairC.style.transition = 'top .22s ease, left .22s ease';
+  (CAL || document.body).appendChild(pairC);
+  var pcx = pairC.getContext('2d');
+  pcx.imageSmoothingEnabled = false;
+
+  function makeSprite(rows, pal, scale){
+    var w = rows[0].length, h = rows.length;
+    var c = document.createElement('canvas');
+    c.width = (w + 2) * scale;
+    c.height = (h + 2) * scale;
+    var x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    x.fillStyle = '#14131a';
+    for (var r=0; r<h; r++) for (var i=0; i<w; i++){
+      if (rows[r][i] === '.') continue;
+      var px = (i+1)*scale, py = (r+1)*scale;
+      x.fillRect(px-scale,py,scale,scale); x.fillRect(px+scale,py,scale,scale);
+      x.fillRect(px,py-scale,scale,scale); x.fillRect(px,py+scale,scale,scale);
+      x.fillRect(px-scale,py-scale,scale,scale); x.fillRect(px+scale,py-scale,scale,scale);
+      x.fillRect(px-scale,py+scale,scale,scale); x.fillRect(px+scale,py+scale,scale,scale);
+    }
+    for (var r=0
 </script>
 </body>
 </html>
