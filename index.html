@@ -3106,6 +3106,25 @@ blip = function(){
   var _openMem2 = openMem;
   openMem = function(){ fixVideo(); _openMem2.apply(this, arguments); setTimeout(fixVideo, 50); setTimeout(fixVideo, 200); };
 })();
+ 
+/* ===== ПАТЧ: защита buildMedia от race condition ===== */
+(function(){
+  if(!window.buildMediaV3) return; // если прошлый патч не установлен — пропустить
+
+  var origBuildMedia = window.buildMediaV3;
+  var buildCounter = 0;
+
+  window.buildMediaV3 = async function(m, d){
+    var myId = ++buildCounter;
+    var media = await origBuildMedia(m, d);
+    /* пока ждали — могли открыть другой день */
+    if(myId !== buildCounter){
+      console.log('[gallery] устаревшая сборка для', m, d, '— отменяю');
+      return null;
+    }
+    return media;
+  };
+})();
 </script>
 </body>
 </html>
