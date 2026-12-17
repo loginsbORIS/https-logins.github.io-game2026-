@@ -2953,23 +2953,24 @@ blip = function(){
   }, { passive: true });
 })();
 
+
 /* ===== ФИНАЛЬНЫЙ ПАТЧ v5: стрелки на ПК + свайпы + видео, без задержки ===== */
 (function(){
   if(window.__mediaGalleryV5) return;
   window.__mediaGalleryV5 = true;
 
   /* Удаляем всё старое */
-  ['arrL','arrR','moreBar','phHint','phVideo','phImg','phVideoV3','phImgV3','phVideoV4','phImgV4'].forEach(function(id){
+  ['arrL','arrR','moreBar','phHint','phVideo','phImg','phVideoV3','phImgV3','phVideoV4','phImgV4','phVideoV5','phImgV5'].forEach(function(id){
     var e = document.getElementById(id);
     if(e && e.parentNode) e.parentNode.removeChild(e);
   });
-  document.querySelectorAll('.arrow-v4').forEach(function(e){ e.parentNode && e.parentNode.removeChild(e); });
+  document.querySelectorAll('.arrow-v4, .arrow-v5').forEach(function(e){ e.parentNode && e.parentNode.removeChild(e); });
 
-  /* Стили */
+  /* Стили — БЕЗ !important на display:none, чтобы JS мог показать фото/видео */
   var st = document.createElement('style');
   st.textContent =
     '.poltop{position:relative!important;overflow:hidden!important;touch-action:pan-y!important;user-select:none!important;-webkit-user-select:none!important;background:#0c0f18!important}' +
-    '#phImgV5,#phVideoV5{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#0c0f18!important;z-index:2!important;display:none!important}' +
+    '#phImgV5,#phVideoV5{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#0c0f18!important;z-index:2!important;display:none}' +
     '.poltop.swipe-left #phImgV5,.poltop.swipe-left #phVideoV5{transform:translateX(-28px);opacity:.65;transition:all .15s}' +
     '.poltop.swipe-right #phImgV5,.poltop.swipe-right #phVideoV5{transform:translateX(28px);opacity:.65;transition:all .15s}' +
     '.arrow-v5{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;width:52px!important;height:96px!important;background:rgba(20,24,36,.6)!important;border:none!important;color:#fff!important;font-size:26px!important;cursor:pointer!important;z-index:20!important;display:none;align-items:center!important;justify-content:center!important;padding:0!important;line-height:1!important;font-family:"Press Start 2P",monospace!important;border-radius:6px!important}' +
@@ -2985,11 +2986,14 @@ blip = function(){
   if(!poltop) return;
 
   var img = document.createElement('img');
-  img.id = 'phImgV5'; img.alt = '';
+  img.id = 'phImgV5';
+  img.alt = '';
 
   var vid = document.createElement('video');
   vid.id = 'phVideoV5';
-  vid.muted = true; vid.defaultMuted = true; vid.loop = true;
+  vid.muted = true;
+  vid.defaultMuted = true;
+  vid.loop = true;
   vid.playsInline = true;
   vid.setAttribute('muted','');
   vid.setAttribute('playsinline','');
@@ -3019,17 +3023,19 @@ blip = function(){
   var heart = document.getElementById('phHeart');
   if(heart) heart.style.display = 'none';
 
-  /* Медиа-список и текущий индекс */
   var media = [];
   var idx = 0;
-  var photoN_local = 1;
 
   function clearMedia(){
     media = []; idx = 0;
-    img.style.display = 'none'; img.removeAttribute('src');
-    vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
+    img.style.display = 'none';
+    img.removeAttribute('src');
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.style.display = 'none';
     msg.style.display = 'none';
-    arrL.classList.add('hidden'); arrR.classList.add('hidden');
+    arrL.classList.add('hidden');
+    arrR.classList.add('hidden');
   }
 
   function probeImage(src){
@@ -3040,32 +3046,34 @@ blip = function(){
       im.src = src;
     });
   }
+
   function probeVideo(src){
     return new Promise(function(resolve){
       var v = document.createElement('video');
-      v.muted = true; v.preload = 'metadata';
+      v.muted = true;
+      v.preload = 'metadata';
       var done = false;
       function ok(){ if(done) return; done=true; v.src=''; resolve({type:'video', src:src}); }
       function fail(){ if(done) return; done=true; v.src=''; resolve(null); }
       v.onloadedmetadata = ok;
       v.onerror = fail;
-      setTimeout(fail, 800); /* короткий таймаут */
+      setTimeout(fail, 800);
       v.src = src;
     });
   }
 
   async function buildMedia(m, d){
     clearMedia();
-    /* Показываем первое фото МГНОВЕННО — не ждём остальных */
+
+    /* Первое фото — показываем мгновенно */
     var firstSrc = 'photos/' + m + '_' + d + '_1.jpg';
     img.style.display = 'block';
     img.src = firstSrc;
     media = [{type:'img', src:firstSrc}];
     idx = 0;
-    photoN_local = 1;
     updateArrows();
 
-    /* В фоне прощупываем остальные */
+    /* Остальные — в фоне */
     var tasks = [];
     for(var i=2; i<=8; i++) tasks.push(probeImage('photos/' + m + '_' + d + '_' + i + '.jpg'));
     tasks.push(probeVideo('photos/' + m + '_' + d + '.mp4'));
@@ -3093,15 +3101,16 @@ blip = function(){
     msg.style.display = 'none';
 
     if(item.type === 'img'){
-      vid.pause(); vid.style.display = 'none';
+      vid.pause();
+      vid.style.display = 'none';
       img.style.display = 'block';
       img.src = item.src;
-      photoN_local = idx + 1;
     } else {
       img.style.display = 'none';
       vid.style.display = 'block';
       if(vid.src.indexOf(item.src) === -1){ vid.src = item.src; vid.load(); }
-      vid.muted = true; vid.loop = true;
+      vid.muted = true;
+      vid.loop = true;
       var p = vid.play();
       if(p && p.catch){
         p.catch(function(){
@@ -3117,8 +3126,12 @@ blip = function(){
     msg.textContent = '⚠ Видео не поддерживается (нужен H.264 .mp4)';
     msg.style.display = 'block';
   });
+
   vid.addEventListener('click', function(){
-    if(vid.paused){ msg.style.display = 'none'; vid.play().catch(function(){}); }
+    if(vid.paused){
+      msg.style.display = 'none';
+      vid.play().catch(function(){});
+    }
   });
 
   function prev(){ if(idx > 0){ idx--; showCurrent(); } }
@@ -3132,23 +3145,29 @@ blip = function(){
   var sx=0, sy=0, st=0, tracking=false;
   poltop.addEventListener('touchstart', function(e){
     if(e.touches.length !== 1) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-    st = Date.now(); tracking = true;
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    st = Date.now();
+    tracking = true;
     poltop.classList.remove('swipe-left','swipe-right');
   }, {passive:true});
+
   poltop.addEventListener('touchmove', function(e){
     if(!tracking || e.touches.length !== 1) return;
-    var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    var dx = e.touches[0].clientX - sx;
+    var dy = e.touches[0].clientY - sy;
     if(Math.abs(dy) > Math.abs(dx)) return;
     if(dx > 20){ poltop.classList.add('swipe-right'); poltop.classList.remove('swipe-left'); }
     else if(dx < -20){ poltop.classList.add('swipe-left'); poltop.classList.remove('swipe-right'); }
   }, {passive:true});
+
   poltop.addEventListener('touchend', function(e){
     if(!tracking) return;
     tracking = false;
     poltop.classList.remove('swipe-left','swipe-right');
     if(!e.changedTouches || e.changedTouches.length !== 1) return;
-    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    var dx = e.changedTouches[0].clientX - sx;
+    var dy = e.changedTouches[0].clientY - sy;
     var dt = Date.now() - st;
     if(dt > 700) return;
     if(Math.abs(dx) < 40) return;
@@ -3178,7 +3197,7 @@ blip = function(){
     setTimeout(function(){ buildMedia(m, d); }, 30);
   };
 
-  /* Остановка видео при уходе */
+  /* Остановка видео при уходе с экрана */
   ['openCal','openDoor','startGame','openLetter'].forEach(function(fnName){
     if(typeof window[fnName] === 'function'){
       var orig = window[fnName];
