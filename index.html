@@ -2815,6 +2815,36 @@ blip = function(){
   var _sg = startGame; startGame = function(){ pauseVid(); _sg.apply(this, arguments); };
   var _ol = openLetter; openLetter = function(){ pauseVid(); _ol.apply(this, arguments); };
 })();
+ 
+/* ===== ПАТЧ: запрет всех старых плееров (кроме v4) ===== */
+(function(){
+  if(window.__v4PlayPatched) return;
+  window.__v4PlayPatched = true;
+
+  var origPlay = HTMLMediaElement.prototype.play;
+  var origPause = HTMLMediaElement.prototype.pause;
+
+  /* Разрешаем play() только для:
+     - <video> (видео в воспоминаниях)
+     - window.__v4_bg (фон месяца)
+     - window.__v4_day (песня дня)
+     Всё остальное (старые патчи музыки) — блокируем. */
+  HTMLMediaElement.prototype.play = function(){
+    if(this instanceof HTMLVideoElement) return origPlay.apply(this, arguments);
+    if(this === window.__v4_bg || this === window.__v4_day) return origPlay.apply(this, arguments);
+    try{ origPause.call(this); }catch(e){}
+    try{ this.volume = 0; }catch(e){}
+    return Promise.resolve();
+  };
+
+  /* И сразу за глушим всё, что могло уже играть */
+  setTimeout(function(){
+    document.querySelectorAll('audio,video').forEach(function(a){
+      if(a === window.__v4_bg || a === window.__v4_day) return;
+      try{ a.pause(); a.volume = 0; }catch(e){}
+    });
+  }, 200);
+})();
 </script>
 </body>
 </html>
