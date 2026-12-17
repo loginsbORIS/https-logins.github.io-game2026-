@@ -2953,46 +2953,43 @@ blip = function(){
   }, { passive: true });
 })();
 
-/* ===== ФИНАЛЬНЫЙ ПАТЧ v4: стрелки на ПК + свайпы на телефоне + видео ===== */
+/* ===== ФИНАЛЬНЫЙ ПАТЧ v5: стрелки на ПК + свайпы + видео, без задержки ===== */
 (function(){
-  if(window.__mediaGalleryV4) return;
-  window.__mediaGalleryV4 = true;
+  if(window.__mediaGalleryV5) return;
+  window.__mediaGalleryV5 = true;
 
-  /* 1) Убираем старые элементы */
-  ['arrL','arrR','moreBar','phHint','phVideo','phImg','phVideoV3','phImgV3'].forEach(function(id){
+  /* Удаляем всё старое */
+  ['arrL','arrR','moreBar','phHint','phVideo','phImg','phVideoV3','phImgV3','phVideoV4','phImgV4'].forEach(function(id){
     var e = document.getElementById(id);
     if(e && e.parentNode) e.parentNode.removeChild(e);
   });
+  document.querySelectorAll('.arrow-v4').forEach(function(e){ e.parentNode && e.parentNode.removeChild(e); });
 
-  /* 2) Стили */
+  /* Стили */
   var st = document.createElement('style');
   st.textContent =
     '.poltop{position:relative!important;overflow:hidden!important;touch-action:pan-y!important;user-select:none!important;-webkit-user-select:none!important;background:#0c0f18!important}' +
-    '#phImgV4,#phVideoV4{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#0c0f18!important;z-index:2!important;display:none!important}' +
-    '.poltop.swipe-left #phImgV4,.poltop.swipe-left #phVideoV4{transform:translateX(-28px);opacity:.65;transition:all .15s}' +
-    '.poltop.swipe-right #phImgV4,.poltop.swipe-right #phVideoV4{transform:translateX(28px);opacity:.65;transition:all .15s}' +
-    '.arrow-v4{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;width:52px!important;height:96px!important;background:rgba(20,24,36,.6)!important;border:none!important;color:#fff!important;font-size:26px!important;cursor:pointer!important;z-index:20!important;display:none;align-items:center!important;justify-content:center!important;padding:0!important;line-height:1!important;font-family:"Press Start 2P",monospace!important;border-radius:6px!important;transition:background .15s!important}' +
-    '.arrow-v4:hover{background:rgba(20,24,36,.9)!important}' +
-    '.arrow-v4.left{left:6px!important}' +
-    '.arrow-v4.right{right:6px!important}' +
-    '.arrow-v4.hidden{display:none!important}' +
-    '@media (hover: hover) and (pointer: fine){.arrow-v4:not(.hidden){display:flex!important}}' +
-    '.vid-msg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:9px;color:#fff;background:rgba(0,0,0,.65);padding:6px;z-index:15;font-family:"Press Start 2P",monospace;display:none}';
+    '#phImgV5,#phVideoV5{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#0c0f18!important;z-index:2!important;display:none!important}' +
+    '.poltop.swipe-left #phImgV5,.poltop.swipe-left #phVideoV5{transform:translateX(-28px);opacity:.65;transition:all .15s}' +
+    '.poltop.swipe-right #phImgV5,.poltop.swipe-right #phVideoV5{transform:translateX(28px);opacity:.65;transition:all .15s}' +
+    '.arrow-v5{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;width:52px!important;height:96px!important;background:rgba(20,24,36,.6)!important;border:none!important;color:#fff!important;font-size:26px!important;cursor:pointer!important;z-index:20!important;display:none;align-items:center!important;justify-content:center!important;padding:0!important;line-height:1!important;font-family:"Press Start 2P",monospace!important;border-radius:6px!important}' +
+    '.arrow-v5:hover{background:rgba(20,24,36,.9)!important}' +
+    '.arrow-v5.left{left:6px!important}' +
+    '.arrow-v5.right{right:6px!important}' +
+    '.arrow-v5.hidden{display:none!important}' +
+    '@media (hover: hover) and (pointer: fine){.arrow-v5:not(.hidden){display:flex!important}}' +
+    '.vid-msg-v5{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:9px;color:#fff;background:rgba(0,0,0,.65);padding:6px;z-index:15;font-family:"Press Start 2P",monospace;display:none}';
   document.head.appendChild(st);
 
   var poltop = document.querySelector('.poltop');
   if(!poltop) return;
 
-  /* 3) Элементы */
   var img = document.createElement('img');
-  img.id = 'phImgV4';
-  img.alt = '';
+  img.id = 'phImgV5'; img.alt = '';
 
   var vid = document.createElement('video');
-  vid.id = 'phVideoV4';
-  vid.muted = true;
-  vid.defaultMuted = true;
-  vid.loop = true;
+  vid.id = 'phVideoV5';
+  vid.muted = true; vid.defaultMuted = true; vid.loop = true;
   vid.playsInline = true;
   vid.setAttribute('muted','');
   vid.setAttribute('playsinline','');
@@ -3001,19 +2998,17 @@ blip = function(){
   vid.removeAttribute('controls');
 
   var arrL = document.createElement('button');
-  arrL.className = 'arrow-v4 left hidden';
+  arrL.className = 'arrow-v5 left hidden';
   arrL.type = 'button';
-  arrL.setAttribute('aria-label', 'Назад');
   arrL.textContent = '◂';
 
   var arrR = document.createElement('button');
-  arrR.className = 'arrow-v4 right hidden';
+  arrR.className = 'arrow-v5 right hidden';
   arrR.type = 'button';
-  arrR.setAttribute('aria-label', 'Вперёд');
   arrR.textContent = '▸';
 
   var msg = document.createElement('div');
-  msg.className = 'vid-msg';
+  msg.className = 'vid-msg-v5';
 
   poltop.appendChild(img);
   poltop.appendChild(vid);
@@ -3024,24 +3019,17 @@ blip = function(){
   var heart = document.getElementById('phHeart');
   if(heart) heart.style.display = 'none';
 
-  /* 4) Лог кодека */
-  (function(){
-    var t = document.createElement('video');
-    var h264 = t.canPlayType('video/mp4; codecs="avc1.42E01E"') || t.canPlayType('video/mp4');
-    console.log('[video] MP4/H.264:', h264 || '❌');
-  })();
-
-  /* 5) Медиа дня */
+  /* Медиа-список и текущий индекс */
   var media = [];
   var idx = 0;
+  var photoN_local = 1;
 
   function clearMedia(){
     media = []; idx = 0;
-    img.style.display = 'none';
+    img.style.display = 'none'; img.removeAttribute('src');
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
     msg.style.display = 'none';
-    arrL.classList.add('hidden');
-    arrR.classList.add('hidden');
+    arrL.classList.add('hidden'); arrR.classList.add('hidden');
   }
 
   function probeImage(src){
@@ -3061,30 +3049,34 @@ blip = function(){
       function fail(){ if(done) return; done=true; v.src=''; resolve(null); }
       v.onloadedmetadata = ok;
       v.onerror = fail;
-      setTimeout(fail, 1800);
+      setTimeout(fail, 800); /* короткий таймаут */
       v.src = src;
     });
   }
 
   async function buildMedia(m, d){
     clearMedia();
-    var photoTasks = [];
-    for(var i=1; i<=8; i++) photoTasks.push(probeImage('photos/' + m + '_' + d + '_' + i + '.jpg'));
-    var photoRes = await Promise.all(photoTasks);
-    photoRes.forEach(function(p){ if(p) media.push(p); });
-
-    var vidTasks = [
-      probeVideo('photos/' + m + '_' + d + '.mp4'),
-      probeVideo('photos/' + m + '_' + d + '_1.mp4'),
-      probeVideo('photos/' + m + '_' + d + '_2.mp4')
-    ];
-    var vidRes = await Promise.all(vidTasks);
-    vidRes.forEach(function(v){ if(v) media.push(v); });
-
-    console.log('[gallery] ' + m + '_' + d + ':', media.map(function(x){return x.src}).join(', ') || 'НЕТ');
-    if(media.length === 0){ if(heart) heart.style.display = ''; return; }
+    /* Показываем первое фото МГНОВЕННО — не ждём остальных */
+    var firstSrc = 'photos/' + m + '_' + d + '_1.jpg';
+    img.style.display = 'block';
+    img.src = firstSrc;
+    media = [{type:'img', src:firstSrc}];
     idx = 0;
-    showCurrent();
+    photoN_local = 1;
+    updateArrows();
+
+    /* В фоне прощупываем остальные */
+    var tasks = [];
+    for(var i=2; i<=8; i++) tasks.push(probeImage('photos/' + m + '_' + d + '_' + i + '.jpg'));
+    tasks.push(probeVideo('photos/' + m + '_' + d + '.mp4'));
+    tasks.push(probeVideo('photos/' + m + '_' + d + '_1.mp4'));
+    tasks.push(probeVideo('photos/' + m + '_' + d + '_2.mp4'));
+
+    var found = await Promise.all(tasks);
+    found.forEach(function(x){ if(x) media.push(x); });
+
+    console.log('[gallery v5] ' + m + '_' + d + ':', media.map(function(x){return x.src}).join(', '));
+    updateArrows();
   }
 
   function updateArrows(){
@@ -3099,12 +3091,12 @@ blip = function(){
     if(idx >= media.length) idx = media.length - 1;
     var item = media[idx];
     msg.style.display = 'none';
-    if(heart) heart.style.display = 'none';
 
     if(item.type === 'img'){
       vid.pause(); vid.style.display = 'none';
       img.style.display = 'block';
       img.src = item.src;
+      photoN_local = idx + 1;
     } else {
       img.style.display = 'none';
       vid.style.display = 'block';
@@ -3132,11 +3124,11 @@ blip = function(){
   function prev(){ if(idx > 0){ idx--; showCurrent(); } }
   function next(){ if(idx < media.length - 1){ idx++; showCurrent(); } }
 
-  /* 6) Стрелки (ПК) */
+  /* Стрелки (ПК) */
   arrL.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); prev(); });
   arrR.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); next(); });
 
-  /* 7) Свайпы (телефон) */
+  /* Свайпы (телефон) */
   var sx=0, sy=0, st=0, tracking=false;
   poltop.addEventListener('touchstart', function(e){
     if(e.touches.length !== 1) return;
@@ -3164,7 +3156,7 @@ blip = function(){
     if(dx < 0) next(); else prev();
   }, {passive:true});
 
-  /* 8) Клик по бокам (ПК) */
+  /* Клик по бокам (ПК) */
   poltop.addEventListener('click', function(e){
     if(!media.length) return;
     if(e.target === vid || e.target === img || e.target === arrL || e.target === arrR) return;
@@ -3174,8 +3166,10 @@ blip = function(){
     else if(x > r.width * 0.75) next();
   });
 
-  /* 9) Перехват openMem */
+  /* Отключаем старую loadPhoto */
   loadPhoto = function(){};
+
+  /* Перехват openMem */
   var origOpenMem = openMem;
   openMem = function(day){
     origOpenMem.apply(this, arguments);
@@ -3184,7 +3178,7 @@ blip = function(){
     setTimeout(function(){ buildMedia(m, d); }, 30);
   };
 
-  /* 10) Остановка видео при уходе с экрана */
+  /* Остановка видео при уходе */
   ['openCal','openDoor','startGame','openLetter'].forEach(function(fnName){
     if(typeof window[fnName] === 'function'){
       var orig = window[fnName];
