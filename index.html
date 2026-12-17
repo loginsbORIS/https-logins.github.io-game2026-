@@ -2845,6 +2845,113 @@ blip = function(){
     });
   }, 200);
 })();
+ 
+/* ===== ПАТЧ: мобильное листание — крупные стрелки + свайпы ===== */
+(function(){
+  var poltop = document.querySelector('.poltop');
+  if(!poltop) return;
+  if(poltop.__swipePatched) return;
+  poltop.__swipePatched = true;
+
+  /* 1) Стили: увеличиваем стрелки, отключаем тап-задержку */
+  var style = document.createElement('style');
+  style.textContent =
+    '.arrow.l, .arrow.r {' +
+      'width: 60px !important;' +
+      'height: 92px !important;' +
+      'font-size: 30px !important;' +
+      'background: rgba(20,24,36,.72) !important;' +
+      '-webkit-tap-highlight-color: transparent !important;' +
+      'touch-action: manipulation !important;' +
+    '}' +
+    '.arrow.l:active, .arrow.r:active {' +
+      'background: rgba(20,24,36,.95) !important;' +
+    '}' +
+    '.poltop {' +
+      'touch-action: pan-y !important;' +
+      '-webkit-user-select: none !important;' +
+      'user-select: none !important;' +
+    '}' +
+    '.poltop > img, .poltop > video {' +
+      'transition: transform .18s ease, opacity .18s ease;' +
+    '}' +
+    '.poltop.swiping-left > img, .poltop.swiping-left > video {' +
+      'transform: translateX(-24px); opacity: .6;' +
+    '}' +
+    '.poltop.swiping-right > img, .poltop.swiping-right > video {' +
+      'transform: translateX(24px); opacity: .6;' +
+    '}' +
+    '@media (max-width: 500px) {' +
+      '.arrow.l, .arrow.r {' +
+        'width: 56px !important;' +
+        'height: 84px !important;' +
+        'font-size: 28px !important;' +
+      '}' +
+    '}';
+  document.head.appendChild(style);
+
+  var arrL = document.getElementById('arrL');
+  var arrR = document.getElementById('arrR');
+  if(!arrL || !arrR) return;
+
+  /* 2) Перехватываем onclick → pointerdown (мгновенный отклик) */
+  var origL = arrL.onclick;
+  var origR = arrR.onclick;
+  arrL.onclick = null;
+  arrR.onclick = null;
+
+  function fire(fn, e){
+    if(e){ if(e.cancelable) e.preventDefault(); e.stopPropagation(); }
+    if(typeof fn === 'function') fn();
+  }
+  arrL.addEventListener('pointerdown', function(e){ fire(origL, e); }, { passive: false });
+  arrR.addEventListener('pointerdown', function(e){ fire(origR, e); }, { passive: false });
+
+  /* 3) Свайпы */
+  var sx = 0, sy = 0, st = 0, tracking = false;
+  var SWIPE_X = 45, SWIPE_Y = 90, SWIPE_T = 800;
+
+  poltop.addEventListener('touchstart', function(e){
+    if(e.touches.length !== 1) return;
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    st = Date.now();
+    tracking = true;
+    poltop.classList.remove('swiping-left', 'swiping-right');
+  }, { passive: true });
+
+  poltop.addEventListener('touchmove', function(e){
+    if(!tracking || e.touches.length !== 1) return;
+    var dx = e.touches[0].clientX - sx;
+    var dy = e.touches[0].clientY - sy;
+    if(Math.abs(dy) > Math.abs(dx)) return;
+    if(dx > 20) poltop.classList.add('swiping-right');
+    else if(dx < -20) poltop.classList.add('swiping-left');
+  }, { passive: true });
+
+  poltop.addEventListener('touchend', function(e){
+    if(!tracking) return;
+    tracking = false;
+    poltop.classList.remove('swiping-left', 'swiping-right');
+    if(!e.changedTouches || e.changedTouches.length !== 1) return;
+    var dx = e.changedTouches[0].clientX - sx;
+    var dy = e.changedTouches[0].clientY - sy;
+    var dt = Date.now() - st;
+    if(dt > SWIPE_T) return;
+    if(Math.abs(dx) < SWIPE_X) return;
+    if(Math.abs(dy) > SWIPE_Y) return;
+    if(dx < 0){
+      if(!arrR.classList.contains('hidden')) fire(origR, null);
+    } else {
+      if(!arrL.classList.contains('hidden')) fire(origL, null);
+    }
+  }, { passive: true });
+
+  poltop.addEventListener('touchcancel', function(){
+    tracking = false;
+    poltop.classList.remove('swiping-left', 'swiping-right');
+  }, { passive: true });
+})();
 </script>
 </body>
 </html>
