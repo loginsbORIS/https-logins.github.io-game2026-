@@ -2655,6 +2655,166 @@ blip = function(){
   try { window.show = wrapped; } catch(e){}
   try { show = wrapped; } catch(e){}
 })();
+ 
+/* ===== ПАТЧ: видео без звука в воспоминаниях ===== */
+(function(){
+  var poltop = document.querySelector('.poltop');
+  if(!poltop || document.getElementById('phVideo')) return;
+
+  var vid = document.createElement('video');
+  vid.id = 'phVideo';
+  vid.muted = true;
+  vid.setAttribute('muted','');
+  vid.defaultMuted = true;
+  vid.playsInline = true;
+  vid.setAttribute('playsinline','');
+  vid.setAttribute('webkit-playsinline','');
+  vid.loop = true;
+  vid.preload = 'metadata';
+  vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000;z-index:1';
+  poltop.appendChild(vid);
+
+  var img  = document.getElementById('phImg');
+  var heart= document.getElementById('phHeart');
+  var hint = document.getElementById('phHint');
+  var mb   = document.getElementById('moreBar');
+  var arrL = document.getElementById('arrL');
+  var arrR = document.getElementById('arrR');
+
+  var hasPhotos = false;
+  var hasVideo = false;
+  var videoSrc = null;
+  var currentN = 1;
+  var showingVideo = false;
+
+  function vidCandidates(m,d){
+    return ['photos/'+m+'_'+d+'.mp4', 'photos/'+m+'_'+d+'_1.mp4'];
+  }
+
+  function setVideoMode(on){
+    showingVideo = on;
+    vid.style.display = on ? '' : 'none';
+    img.style.display = on ? 'none' : '';
+  }
+
+  function showImg(n){
+    if(n < 1) n = 1;
+    setVideoMode(false);
+    vid.pause();
+    heart.classList.add('hidden');
+    hint.classList.add('hidden');
+    img.style.display = '';
+    img.style.opacity = '1';
+
+    img.onload = function(){
+      hasPhotos = true;
+      currentN = n;
+      if(typeof photoN !== 'undefined') photoN = n;
+      heart.classList.add('hidden');
+      arrL.classList.toggle('hidden', n <= 1);
+      arrR.classList.remove('hidden');
+      mb.textContent = (n > 1) ? 'ещё фото — листай ▸' : 'ещё — листай ▸';
+      mb.classList.remove('hidden');
+    };
+    img.onerror = function(){
+      if(n > 1){
+        if(hasVideo){ showVideo(); return; }
+        showImg(1); return;
+      }
+      if(hasVideo){ showVideo(); return; }
+      img.style.display = 'none';
+      heart.classList.remove('hidden');
+      hint.textContent = 'ждёт фото: photos/'+curM+'_'+curD+'_1.jpg';
+      hint.classList.remove('hidden');
+      arrL.classList.add('hidden');
+      arrR.classList.add('hidden');
+      mb.classList.add('hidden');
+      hasPhotos = false;
+      currentN = 1;
+      if(typeof photoN !== 'undefined') photoN = 1;
+    };
+    img.src = 'photos/' + curM + '_' + curD + '_' + n + '.jpg';
+  }
+
+  function showVideo(){
+    if(!videoSrc) return;
+    setVideoMode(true);
+    heart.classList.add('hidden');
+    hint.classList.add('hidden');
+    if(vid.src.indexOf(videoSrc) === -1) vid.src = videoSrc;
+    vid.muted = true;
+    vid.loop = true;
+    vid.play().catch(function(){});
+    arrL.classList.toggle('hidden', !hasPhotos);
+    arrR.classList.add('hidden');
+    mb.textContent = 'видео ▶';
+    mb.classList.remove('hidden');
+  }
+
+  function probeVideo(m,d){
+    hasVideo = false; videoSrc = null;
+    var list = vidCandidates(m,d), idx = 0;
+    (function next(){
+      if(idx >= list.length) return;
+      var src = list[idx++];
+      var t = document.createElement('video');
+      t.muted = true; t.preload = 'metadata';
+      var done = false;
+      t.addEventListener('canplay',   function(){ if(done) return; done=true; hasVideo=true; videoSrc=src; });
+      t.addEventListener('loadeddata',function(){ if(done) return; done=true; hasVideo=true; videoSrc=src; });
+      t.addEventListener('error',     function(){ if(done) return; done=true; next(); });
+      setTimeout(function(){ if(!done && t.readyState >= 2){ done=true; hasVideo=true; videoSrc=src; } }, 1500);
+      t.src = src;
+    })();
+  }
+
+  function probePhoto1(m,d){
+    hasPhotos = false;
+    var t = new Image();
+    t.onload = function(){ hasPhotos = true; };
+    t.src = 'photos/' + m + '_' + d + '_1.jpg';
+  }
+
+  loadPhoto = function(n){ showImg(n); };
+
+  arrL.onclick = function(){
+    blip();
+    if(showingVideo){
+      if(hasPhotos) showImg(currentN);
+    } else if(currentN > 1){
+      showImg(currentN - 1);
+    }
+  };
+  arrR.onclick = function(){
+    blip();
+    if(showingVideo) return;
+    var n = currentN + 1;
+    var t = new Image();
+    t.onload = function(){ showImg(n); };
+    t.onerror = function(){ if(hasVideo) showVideo(); };
+    t.src = 'photos/' + curM + '_' + curD + '_' + n + '.jpg';
+  };
+
+  var origOpenMem = openMem;
+  openMem = function(day){
+    vid.pause();
+    vid.style.display = 'none';
+    vid.removeAttribute('src');
+    hasVideo = false; videoSrc = null; hasPhotos = false;
+    currentN = 1; showingVideo = false;
+    var m = (typeof curM !== 'undefined') ? curM : 1;
+    var d = (day && day.d) ? day.d : ((typeof curD !== 'undefined') ? curD : 1);
+    probePhoto1(m, d);
+    probeVideo(m, d);
+    origOpenMem.apply(this, arguments);
+  };
+
+  function pauseVid(){ vid.pause(); }
+  var _oc = openCal; openCal = function(){ pauseVid(); _oc.apply(this, arguments); };
+  var _od = openDoor; openDoor = function(){ pauseVid(); _od.apply(this, arguments); };
+  var _sg = startGame; startGame = function(){ pauseVid(); _sg.apply(this, arguments); };
+  var _ol = openLetter; openLetter = function(){ pauseVid(); _ol.apply(this, arguments); };
+})();
 </script>
 </body>
 </html>
