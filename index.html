@@ -754,9 +754,6 @@ $('btnToTitle').onclick=()=>{blip();show('title');};
 $('btnMemBack').onclick=()=>{blip();openCal();};
 $('btnLetterBack').onclick=()=>{blip();openCal();};
 
-/* ---------- запуск ---------- */
-snowInit();snowLoop(0);sizeConf();confLoop();sizeMap();buildNodes();updNodes();requestAnimationFrame(mapLoop);
-setInterval(()=>{if($('cal').classList.contains('on'))openCal._tick=1;},1000);
  
 /* ===== ПАТЧ: Февраль — красные и чёрные сердца ===== */
 function drawHeartDark(c,x,y,s){
@@ -3297,6 +3294,11 @@ blip = function(){
   updNodes();
   updProg();
 })();
+   ...все патчи...
+
+/* ---------- запуск (перенесён в конец, чтобы патчи применились первыми) ---------- */
+snowInit();snowLoop(0);sizeConf();confLoop();sizeMap();buildNodes();updNodes();requestAnimationFrame(mapLoop);
+setInterval(()=>{if($('cal').classList.contains('on'))openCal._tick=1;},1000);
 </script>
 </body>
 </html>
