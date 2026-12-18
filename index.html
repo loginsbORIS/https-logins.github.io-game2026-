@@ -3295,10 +3295,63 @@ blip = function(){
   updProg();
 })();
    ...все патчи...
+  ...все патчи...
 
-/* ---------- запуск (перенесён в конец, чтобы патчи применились первыми) ---------- */
+/* ---------- запуск ---------- */
 snowInit();snowLoop(0);sizeConf();confLoop();sizeMap();buildNodes();updNodes();requestAnimationFrame(mapLoop);
 setInterval(()=>{if($('cal').classList.contains('on'))openCal._tick=1;},1000);
+ 
+/* ===== АВАРИЙНЫЙ ФИКС: безопасная карта + кнопка НАЧАТЬ ===== */
+(function(){
+  window.buildNodes = function(){
+    var box = document.getElementById('nodes'); if(!box) return;
+    box.innerHTML = '';
+    function mk(i, x, y, fin){
+      var b = document.createElement('button');
+      b.className = 'node px' + (fin ? ' fin' : '');
+      b.style.left = x*100 + '%'; b.style.top = y*100 + '%';
+      if(fin){
+        b.innerHTML = '<div class="ph" style="background:#fff8dc;font-size:22px">✉</div><div class="lab">ФИНАЛ</div>';
+      } else {
+        var M = CFG.months[i], hasDays = M && M.days && M.days.length > 0;
+        if(hasDays){
+          var d = M.days[0].d;
+          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph"><img src="photos/' + (i+1) + '_' + d + '_1.jpg" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'❤\'"></div>';
+        } else {
+          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph" style="background:#2a2a34;color:#ffd23f;font-size:11px;display:flex;align-items:center;justify-content:center">СКОРО</div>';
+          b.classList.add('lock');
+        }
+      }
+      b.onclick = function(){
+        try{ blip(); }catch(e){}
+        if(fin){ if(S.un > 12) openFinalDoor(); else toast('Финал откроется после декабря 💌'); return; }
+        var M = CFG.months[i];
+        if(!M || !M.days || M.days.length === 0){ toast('Этот месяц ещё в разработке 💌'); return; }
+        var all = (i+1 === S.un) ? M.days.every(function(d){ return S.done[(i+1)+'-'+d.d]; }) : false;
+        if(i+1 < S.un || (i+1 === S.un && all)){ curM = i+1; openCal(); }
+        else if(i+1 === S.un){ curM = i+1; openDoor(i+1); }
+        else toast('Сначала пройди предыдущий месяц 💌');
+      };
+      if(!fin && i+1 > S.un) b.classList.add('lock');
+      box.appendChild(b);
+    }
+    for(var i=0;i<12;i++) mk(i, NP[i].x, NP[i].y, false);
+    mk(12, FINAL.fx, FINAL.fy, true);
+  };
+
+  var bs = document.getElementById('btnStart');
+  if(bs){
+    bs.onclick = function(){
+      try{ blip(); }catch(e){}
+      try{ openDoor(1); }catch(e){ console.error(e); }
+    };
+  }
+
+  try{ buildNodes(); updNodes(); updProg(); }catch(e){ console.error(e); }
+  try{ snowInit(); snowLoop(0); }catch(e){}
+  try{ sizeConf(); confLoop(); sizeMap(); }catch(e){}
+  try{ requestAnimationFrame(mapLoop); }catch(e){}
+})();
 </script>
 </body>
 </html>
