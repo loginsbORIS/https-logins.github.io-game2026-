@@ -2932,44 +2932,42 @@ blip = function(){
   }, { passive: true });
 })();
 
-
-/* ===== ФИНАЛЬНЫЙ ПАТЧ v5: стрелки на ПК + свайпы + видео, без задержки ===== */
+/* ===== ФИНАЛЬНЫЙ ПАТЧ v6: галерея с fetch-проверкой (работает на мобильных) ===== */
 (function(){
-  if(window.__mediaGalleryV5) return;
-  window.__mediaGalleryV5 = true;
+  if(window.__mediaGalleryV6) return;
+  window.__mediaGalleryV6 = true;
 
-  /* Удаляем всё старое */
-  ['arrL','arrR','moreBar','phHint','phVideo','phImg','phVideoV3','phImgV3','phVideoV4','phImgV4','phVideoV5','phImgV5'].forEach(function(id){
+  /* Удаляем старое */
+  ['arrL','arrR','moreBar','phHint','phVideo','phImg','phVideoV3','phImgV3','phVideoV4','phImgV4','phVideoV5','phImgV5','phVideoV6','phImgV6'].forEach(function(id){
     var e = document.getElementById(id);
     if(e && e.parentNode) e.parentNode.removeChild(e);
   });
-  document.querySelectorAll('.arrow-v4, .arrow-v5').forEach(function(e){ e.parentNode && e.parentNode.removeChild(e); });
+  document.querySelectorAll('.arrow-v4, .arrow-v5, .arrow-v6').forEach(function(e){ e.parentNode && e.parentNode.removeChild(e); });
 
-  /* Стили — БЕЗ !important на display:none, чтобы JS мог показать фото/видео */
+  /* Стили */
   var st = document.createElement('style');
   st.textContent =
     '.poltop{position:relative!important;overflow:hidden!important;touch-action:pan-y!important;user-select:none!important;-webkit-user-select:none!important;background:#0c0f18!important}' +
-    '#phImgV5,#phVideoV5{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#0c0f18!important;z-index:2!important;display:none}' +
-    '.poltop.swipe-left #phImgV5,.poltop.swipe-left #phVideoV5{transform:translateX(-28px);opacity:.65;transition:all .15s}' +
-    '.poltop.swipe-right #phImgV5,.poltop.swipe-right #phVideoV5{transform:translateX(28px);opacity:.65;transition:all .15s}' +
-    '.arrow-v5{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;width:52px!important;height:96px!important;background:rgba(20,24,36,.6)!important;border:none!important;color:#fff!important;font-size:26px!important;cursor:pointer!important;z-index:20!important;display:none;align-items:center!important;justify-content:center!important;padding:0!important;line-height:1!important;font-family:"Press Start 2P",monospace!important;border-radius:6px!important}' +
-    '.arrow-v5:hover{background:rgba(20,24,36,.9)!important}' +
-    '.arrow-v5.left{left:6px!important}' +
-    '.arrow-v5.right{right:6px!important}' +
-    '.arrow-v5.hidden{display:none!important}' +
-    '@media (hover: hover) and (pointer: fine){.arrow-v5:not(.hidden){display:flex!important}}' +
-    '.vid-msg-v5{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:9px;color:#fff;background:rgba(0,0,0,.65);padding:6px;z-index:15;font-family:"Press Start 2P",monospace;display:none}';
+    '#phImgV6,#phVideoV6{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#0c0f18!important;z-index:2!important;display:none}' +
+    '.poltop.swipe-left #phImgV6,.poltop.swipe-left #phVideoV6{transform:translateX(-28px);opacity:.65;transition:all .15s}' +
+    '.poltop.swipe-right #phImgV6,.poltop.swipe-right #phVideoV6{transform:translateX(28px);opacity:.65;transition:all .15s}' +
+    '.arrow-v6{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;width:52px!important;height:96px!important;background:rgba(20,24,36,.6)!important;border:none!important;color:#fff!important;font-size:26px!important;cursor:pointer!important;z-index:20!important;display:none;align-items:center!important;justify-content:center!important;padding:0!important;line-height:1!important;font-family:"Press Start 2P",monospace!important;border-radius:6px!important}' +
+    '.arrow-v6:hover{background:rgba(20,24,36,.9)!important}' +
+    '.arrow-v6.left{left:6px!important}' +
+    '.arrow-v6.right{right:6px!important}' +
+    '.arrow-v6.hidden{display:none!important}' +
+    '@media (hover: hover) and (pointer: fine){.arrow-v6:not(.hidden){display:flex!important}}' +
+    '.vid-msg-v6{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:9px;color:#fff;background:rgba(0,0,0,.65);padding:6px;z-index:15;font-family:"Press Start 2P",monospace;display:none}';
   document.head.appendChild(st);
 
   var poltop = document.querySelector('.poltop');
   if(!poltop) return;
 
   var img = document.createElement('img');
-  img.id = 'phImgV5';
-  img.alt = '';
+  img.id = 'phImgV6'; img.alt = '';
 
   var vid = document.createElement('video');
-  vid.id = 'phVideoV5';
+  vid.id = 'phVideoV6';
   vid.muted = true;
   vid.defaultMuted = true;
   vid.loop = true;
@@ -2981,17 +2979,13 @@ blip = function(){
   vid.removeAttribute('controls');
 
   var arrL = document.createElement('button');
-  arrL.className = 'arrow-v5 left hidden';
-  arrL.type = 'button';
-  arrL.textContent = '◂';
+  arrL.className = 'arrow-v6 left hidden'; arrL.type = 'button'; arrL.textContent = '◂';
 
   var arrR = document.createElement('button');
-  arrR.className = 'arrow-v5 right hidden';
-  arrR.type = 'button';
-  arrR.textContent = '▸';
+  arrR.className = 'arrow-v6 right hidden'; arrR.type = 'button'; arrR.textContent = '▸';
 
   var msg = document.createElement('div');
-  msg.className = 'vid-msg-v5';
+  msg.className = 'vid-msg-v6';
 
   poltop.appendChild(img);
   poltop.appendChild(vid);
@@ -3007,44 +3001,23 @@ blip = function(){
 
   function clearMedia(){
     media = []; idx = 0;
-    img.style.display = 'none';
-    img.removeAttribute('src');
-    vid.pause();
-    vid.removeAttribute('src');
-    vid.style.display = 'none';
+    img.style.display = 'none'; img.removeAttribute('src');
+    vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
     msg.style.display = 'none';
-    arrL.classList.add('hidden');
-    arrR.classList.add('hidden');
+    arrL.classList.add('hidden'); arrR.classList.add('hidden');
   }
 
-  function probeImage(src){
-    return new Promise(function(resolve){
-      var im = new Image();
-      im.onload = function(){ resolve({type:'img', src:src}); };
-      im.onerror = function(){ resolve(null); };
-      im.src = src;
-    });
-  }
-
-  function probeVideo(src){
-    return new Promise(function(resolve){
-      var v = document.createElement('video');
-      v.muted = true;
-      v.preload = 'metadata';
-      var done = false;
-      function ok(){ if(done) return; done=true; v.src=''; resolve({type:'video', src:src}); }
-      function fail(){ if(done) return; done=true; v.src=''; resolve(null); }
-      v.onloadedmetadata = ok;
-      v.onerror = fail;
-      setTimeout(fail, 800);
-      v.src = src;
-    });
+  /* Проверка через fetch HEAD — работает на всех устройствах */
+  function fileExists(src){
+    return fetch(src, { method: 'HEAD', cache: 'no-store' })
+      .then(function(r){ return r.ok; })
+      .catch(function(){ return false; });
   }
 
   async function buildMedia(m, d){
     clearMedia();
 
-    /* Первое фото — показываем мгновенно */
+    /* Первое фото — сразу, без ожидания */
     var firstSrc = 'photos/' + m + '_' + d + '_1.jpg';
     img.style.display = 'block';
     img.src = firstSrc;
@@ -3052,17 +3025,26 @@ blip = function(){
     idx = 0;
     updateArrows();
 
-    /* Остальные — в фоне */
-    var tasks = [];
-    for(var i=2; i<=8; i++) tasks.push(probeImage('photos/' + m + '_' + d + '_' + i + '.jpg'));
-    tasks.push(probeVideo('photos/' + m + '_' + d + '.mp4'));
-    tasks.push(probeVideo('photos/' + m + '_' + d + '_1.mp4'));
-    tasks.push(probeVideo('photos/' + m + '_' + d + '_2.mp4'));
+    /* Остальные — через fetch HEAD (быстро) */
+    var checks = [];
+    for(var i=2; i<=8; i++){
+      (function(n){
+        var src = 'photos/' + m + '_' + d + '_' + n + '.jpg';
+        checks.push(fileExists(src).then(function(ok){ return ok ? {type:'img', src:src} : null; }));
+      })(i);
+    }
+    [
+      'photos/' + m + '_' + d + '.mp4',
+      'photos/' + m + '_' + d + '_1.mp4',
+      'photos/' + m + '_' + d + '_2.mp4'
+    ].forEach(function(src){
+      checks.push(fileExists(src).then(function(ok){ return ok ? {type:'video', src:src} : null; }));
+    });
 
-    var found = await Promise.all(tasks);
+    var found = await Promise.all(checks);
     found.forEach(function(x){ if(x) media.push(x); });
 
-    console.log('[gallery v5] ' + m + '_' + d + ':', media.map(function(x){return x.src}).join(', '));
+    console.log('[gallery v6] ' + m + '_' + d + ':', media.map(function(x){return x.src}).join(', '));
     updateArrows();
   }
 
@@ -3080,16 +3062,13 @@ blip = function(){
     msg.style.display = 'none';
 
     if(item.type === 'img'){
-      vid.pause();
-      vid.style.display = 'none';
-      img.style.display = 'block';
-      img.src = item.src;
+      vid.pause(); vid.style.display = 'none';
+      img.style.display = 'block'; img.src = item.src;
     } else {
       img.style.display = 'none';
       vid.style.display = 'block';
       if(vid.src.indexOf(item.src) === -1){ vid.src = item.src; vid.load(); }
-      vid.muted = true;
-      vid.loop = true;
+      vid.muted = true; vid.loop = true; vid.playsInline = true;
       var p = vid.play();
       if(p && p.catch){
         p.catch(function(){
@@ -3102,51 +3081,41 @@ blip = function(){
   }
 
   vid.addEventListener('error', function(){
-    msg.textContent = '⚠ Видео не поддерживается (нужен H.264 .mp4)';
+    msg.textContent = '⚠ Видео не поддерживается';
     msg.style.display = 'block';
   });
 
   vid.addEventListener('click', function(){
-    if(vid.paused){
-      msg.style.display = 'none';
-      vid.play().catch(function(){});
-    }
+    if(vid.paused){ msg.style.display = 'none'; vid.muted = true; vid.play().catch(function(){}); }
   });
 
   function prev(){ if(idx > 0){ idx--; showCurrent(); } }
   function next(){ if(idx < media.length - 1){ idx++; showCurrent(); } }
 
-  /* Стрелки (ПК) */
   arrL.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); prev(); });
   arrR.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); next(); });
 
-  /* Свайпы (телефон) */
+  /* Свайпы */
   var sx=0, sy=0, st=0, tracking=false;
   poltop.addEventListener('touchstart', function(e){
     if(e.touches.length !== 1) return;
-    sx = e.touches[0].clientX;
-    sy = e.touches[0].clientY;
-    st = Date.now();
-    tracking = true;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    st = Date.now(); tracking = true;
     poltop.classList.remove('swipe-left','swipe-right');
   }, {passive:true});
-
   poltop.addEventListener('touchmove', function(e){
     if(!tracking || e.touches.length !== 1) return;
-    var dx = e.touches[0].clientX - sx;
-    var dy = e.touches[0].clientY - sy;
+    var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
     if(Math.abs(dy) > Math.abs(dx)) return;
     if(dx > 20){ poltop.classList.add('swipe-right'); poltop.classList.remove('swipe-left'); }
     else if(dx < -20){ poltop.classList.add('swipe-left'); poltop.classList.remove('swipe-right'); }
   }, {passive:true});
-
   poltop.addEventListener('touchend', function(e){
     if(!tracking) return;
     tracking = false;
     poltop.classList.remove('swipe-left','swipe-right');
     if(!e.changedTouches || e.changedTouches.length !== 1) return;
-    var dx = e.changedTouches[0].clientX - sx;
-    var dy = e.changedTouches[0].clientY - sy;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     var dt = Date.now() - st;
     if(dt > 700) return;
     if(Math.abs(dx) < 40) return;
@@ -3154,7 +3123,6 @@ blip = function(){
     if(dx < 0) next(); else prev();
   }, {passive:true});
 
-  /* Клик по бокам (ПК) */
   poltop.addEventListener('click', function(e){
     if(!media.length) return;
     if(e.target === vid || e.target === img || e.target === arrL || e.target === arrR) return;
@@ -3164,10 +3132,7 @@ blip = function(){
     else if(x > r.width * 0.75) next();
   });
 
-  /* Отключаем старую loadPhoto */
   loadPhoto = function(){};
-
-  /* Перехват openMem */
   var origOpenMem = openMem;
   openMem = function(day){
     origOpenMem.apply(this, arguments);
@@ -3176,7 +3141,6 @@ blip = function(){
     setTimeout(function(){ buildMedia(m, d); }, 30);
   };
 
-  /* Остановка видео при уходе с экрана */
   ['openCal','openDoor','startGame','openLetter'].forEach(function(fnName){
     if(typeof window[fnName] === 'function'){
       var orig = window[fnName];
@@ -3187,169 +3151,7 @@ blip = function(){
     }
   });
 })();
- 
-/* ===== ПАТЧ: пустые месяцы 3–12 (защита карты, календаря, двери) ===== */
-(function(){
-  /* buildNodes — пересобираем карту с защитой от пустых месяцев */
-  buildNodes = function(){
-    var box = $('nodes');
-    box.innerHTML = '';
-    function mk(i, x, y, fin){
-      var b = document.createElement('button');
-      b.className = 'node px' + (fin ? ' fin' : '');
-      b.style.left = x*100 + '%';
-      b.style.top  = y*100 + '%';
-      if(fin){
-        b.innerHTML = '<div class="ph" style="background:#fff8dc;font-size:22px">✉</div><div class="lab">ФИНАЛ</div>';
-      } else {
-        var M = CFG.months[i];
-        var hasDays = M && M.days && M.days.length > 0;
-        if(hasDays){
-          var d = M.days[0].d;
-          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph"><img src="photos/' + (i+1) + '_' + d + '_1.jpg" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'❤\'"></div>';
-        } else {
-          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph" style="background:#2a2a34;color:#ffd23f;font-size:11px;display:flex;align-items:center;justify-content:center">СКОРО</div>';
-          b.classList.add('lock');
-        }
-      }
-      b.onclick = function(){
-        if(typeof blip === 'function') blip();
-        if(fin){
-          if(S.un > 12) openFinalDoor();
-          else toast('Финал откроется после декабря 💌');
-          return;
-        }
-        var M = CFG.months[i];
-        if(!M || !M.days || M.days.length === 0){
-          toast('Этот месяц ещё в разработке 💌');
-          return;
-        }
-        var all = (i+1 === S.un) ? M.days.every(function(d){ return S.done[(i+1)+'-'+d.d]; }) : false;
-        if(i+1 < S.un || (i+1 === S.un && all)){ curM = i+1; openCal(); }
-        else if(i+1 === S.un){ curM = i+1; openDoor(i+1); }
-        else toast('Сначала пройди предыдущий месяц 💌');
-      };
-      if(!fin && i+1 > S.un) b.classList.add('lock');
-      box.appendChild(b);
-    }
-    for(var i=0;i<12;i++) mk(i, NP[i].x, NP[i].y, false);
-    mk(12, FINAL.fx, FINAL.fy, true);
-  };
 
-  /* updNodes — пустые месяцы не подсвечиваем как пройденные */
-  var _updNodes = updNodes;
-  updNodes = function(){
-    _updNodes();
-    var bs = $('nodes').children;
-    for(var i=0;i<12;i++){
-      var b = bs[i]; if(!b) continue;
-      var M = CFG.months[i];
-      var hasDays = M && M.days && M.days.length > 0;
-      if(!hasDays){
-        b.classList.add('lock');
-        b.style.borderColor = '';
-      }
-    }
-  };
-
-  /* openCal — не пускаем в пустой месяц */
-  var _openCal = openCal;
-  openCal = function(){
-    var M = CFG.months[curM-1];
-    if(!M || !M.days || M.days.length === 0){
-      toast('Этот месяц ещё в разработке 💌');
-      return;
-    }
-    _openCal();
-  };
-
-  /* openDoor — не открываем пустой месяц */
-  var _openDoor = openDoor;
-  openDoor = function(m, fin){
-    if(!fin){
-      var M = CFG.months[m-1];
-      if(!M || !M.days || M.days.length === 0){
-        toast('Этот месяц ещё в разработке 💌');
-        return;
-      }
-    }
-    return _openDoor.apply(this, arguments);
-  };
-
-  /* Пересчитываем S.un: пустые месяцы не считаем пройденными */
-  (function fixUn(){
-    var u = 1;
-    for(var m=1; m<=12; m++){
-      var M = CFG.months[m-1];
-      var hasDays = M && M.days && M.days.length > 0;
-      if(!hasDays) break;
-      if(M.days.every(function(d){ return S.done[m+'-'+d.d]; })) u = m+1;
-      else break;
-    }
-    if(S.un !== u){ S.un = u; save(); }
-  })();
-
-  /* Перерисовываем карту с учётом пустых месяцев */
-  buildNodes();
-  updNodes();
-  updProg();
-})();
-/* ---------- запуск ---------- */
-snowInit();snowLoop(0);sizeConf();confLoop();sizeMap();buildNodes();updNodes();requestAnimationFrame(mapLoop);
-setInterval(()=>{if($('cal').classList.contains('on'))openCal._tick=1;},1000);
- 
-/* ===== АВАРИЙНЫЙ ФИКС: безопасная карта + кнопка НАЧАТЬ ===== */
-(function(){
-  window.buildNodes = function(){
-    var box = document.getElementById('nodes'); if(!box) return;
-    box.innerHTML = '';
-    function mk(i, x, y, fin){
-      var b = document.createElement('button');
-      b.className = 'node px' + (fin ? ' fin' : '');
-      b.style.left = x*100 + '%'; b.style.top = y*100 + '%';
-      if(fin){
-        b.innerHTML = '<div class="ph" style="background:#fff8dc;font-size:22px">✉</div><div class="lab">ФИНАЛ</div>';
-      } else {
-        var M = CFG.months[i], hasDays = M && M.days && M.days.length > 0;
-        if(hasDays){
-          var d = M.days[0].d;
-          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph"><img src="photos/' + (i+1) + '_' + d + '_1.jpg" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'❤\'"></div>';
-        } else {
-          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph" style="background:#2a2a34;color:#ffd23f;font-size:11px;display:flex;align-items:center;justify-content:center">СКОРО</div>';
-          b.classList.add('lock');
-        }
-      }
-      b.onclick = function(){
-        try{ blip(); }catch(e){}
-        if(fin){ if(S.un > 12) openFinalDoor(); else toast('Финал откроется после декабря 💌'); return; }
-        var M = CFG.months[i];
-        if(!M || !M.days || M.days.length === 0){ toast('Этот месяц ещё в разработке 💌'); return; }
-        var all = (i+1 === S.un) ? M.days.every(function(d){ return S.done[(i+1)+'-'+d.d]; }) : false;
-        if(i+1 < S.un || (i+1 === S.un && all)){ curM = i+1; openCal(); }
-        else if(i+1 === S.un){ curM = i+1; openDoor(i+1); }
-        else toast('Сначала пройди предыдущий месяц 💌');
-      };
-      if(!fin && i+1 > S.un) b.classList.add('lock');
-      box.appendChild(b);
-    }
-    for(var i=0;i<12;i++) mk(i, NP[i].x, NP[i].y, false);
-    mk(12, FINAL.fx, FINAL.fy, true);
-  };
-
-  var bs = document.getElementById('btnStart');
-  if(bs){
-    bs.onclick = function(){
-      try{ blip(); }catch(e){}
-      try{ openDoor(1); }catch(e){ console.error(e); }
-    };
-  }
-
-  try{ buildNodes(); updNodes(); updProg(); }catch(e){ console.error(e); }
-  try{ snowInit(); snowLoop(0); }catch(e){}
-  try{ sizeConf(); confLoop(); sizeMap(); }catch(e){}
-  try{ requestAnimationFrame(mapLoop); }catch(e){}
-})();
- 
 /* ===== ПАТЧ: своя песня в финальном письме + принудительное глушение фона ===== */
 (function(){
   if(window.__letterMusic) return;
