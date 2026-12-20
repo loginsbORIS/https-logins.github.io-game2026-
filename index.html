@@ -3288,6 +3288,145 @@ blip = function(){
     }
   };
 })();
+
+/* ===== ФИНАЛЬНЫЙ ЗАПУСК + КАРТА + СЕЗОННЫЙ ФОН ===== */
+(function(){
+
+  /* 1) Сезонные цвета неба и земли (по 3 месяца на сезон) */
+  try{
+    SKY.length = 0;
+    SKY.push(
+      '#31405e','#31405e',           /* янв, фев — зима */
+      '#7d92b8','#8fb6d8','#9ccbe8', /* мар, апр, май — весна */
+      '#8fc7ec','#79b6e6','#7ab0e0', /* июн, июл, авг — лето */
+      '#e7a86b','#d99a6f','#d99a6f', /* сен, окт, ноя — осень */
+      '#31405e'                      /* дек — зима */
+    );
+    GND.length = 0;
+    GND.push(
+      '#edf2f8','#edf2f8',
+      '#dce8d4','#cfe6c2','#b9dd9f',
+      '#a8d38f','#a4cf8a','#b9dd9f',
+      '#dcc98f','#d8c48a','#dcc98f',
+      '#edf2f8'
+    );
+  }catch(e){}
+
+  /* 2) Сезонная картинка фона карты (div.bgwin внутри #map) */
+  var lastMapBg = '';
+  function updateMapBg(){
+    var mapEl = document.getElementById('map');
+    if(!mapEl) return;
+    var bg = mapEl.querySelector('.bgwin, .bgspr, .bgsu, .bgaut');
+    if(!bg) return;
+    var m = Math.min(S.un || 1, 12);
+    var cls = (m === 12 || m <= 2) ? 'bgwin' : (m <= 5 ? 'bgspr' : (m <= 8 ? 'bgsu' : 'bgaut'));
+    if(lastMapBg === cls) return;
+    lastMapBg = cls;
+    bg.className = cls;
+    bg.style.cssText = 'position:absolute;inset:0;opacity:.55;z-index:2;pointer-events:none';
+  }
+
+  /* 3) Безопасная сборка узлов карты (работает с пустыми месяцами) */
+  buildNodes = function(){
+    var box = document.getElementById('nodes');
+    if(!box) return;
+    box.innerHTML = '';
+
+    function addNode(i, x, y, fin){
+      var b = document.createElement('button');
+      b.className = 'node px' + (fin ? ' fin' : '');
+      b.style.left = (x * 100) + '%';
+      b.style.top  = (y * 100) + '%';
+
+      if(fin){
+        b.innerHTML = '<div class="ph" style="background:#fff8dc;font-size:22px">✉</div><div class="lab">ФИНАЛ</div>';
+        b.onclick = function(){
+          try{ blip(); }catch(e){}
+          if(S.un > 12) openFinalDoor();
+          else toast('Финал откроется после декабря 💌');
+        };
+      } else {
+        var M = CFG.months[i];
+        var has = M && M.days && M.days.length > 0;
+        if(has){
+          var d = M.days[0].d;
+          b.innerHTML = '<div class="lab">' + MN[i] + '</div>' +
+            '<div class="ph"><img src="photos/' + (i+1) + '_' + d + '_1.jpg" ' +
+            'onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'❤\'"></div>';
+        } else {
+          b.innerHTML = '<div class="lab">' + MN[i] + '</div>' +
+            '<div class="ph" style="background:#2a2a34;color:#ffd23f;font-size:11px;display:flex;align-items:center;justify-content:center">СКОРО</div>';
+          b.classList.add('lock');
+        }
+
+        b.onclick = (function(i, has, M){
+          return function(){
+            try{ blip(); }catch(e){}
+            if(!has){ toast('Этот месяц ещё в разработке 💌'); return; }
+            var all = (i+1 === S.un) ? M.days.every(function(d){ return S.done[(i+1)+'-'+d.d]; }) : false;
+            if(i+1 < S.un || (i+1 === S.un && all)){ curM = i+1; openCal(); }
+            else if(i+1 === S.un){ curM = i+1; openDoor(i+1); }
+            else toast('Сначала пройди предыдущий месяц 💌');
+          };
+        })(i, has, M);
+
+        if(i+1 > S.un) b.classList.add('lock');
+      }
+      box.appendChild(b);
+    }
+
+    for(var i = 0; i < 12; i++){
+      var p = (typeof NP !== 'undefined' && NP[i]) ? NP[i] : { x: 0.5, y: 0.5 };
+      addNode(i, p.x, p.y, false);
+    }
+    addNode(12, FINAL.fx, FINAL.fy, true);
+  };
+
+  /* 4) Обновление замков/цветов у узлов */
+  updNodes = function(){
+    var bs = document.getElementById('nodes').children;
+    for(var i = 0; i < 12; i++){
+      var b = bs[i];
+      if(!b) continue;
+      var M = CFG.months[i];
+      var has = M && M.days && M.days.length > 0;
+      b.classList.toggle('lock', !has || (i+1) > S.un);
+      if(has){
+        var all = M.days.every(function(d){ return S.done[(i+1)+'-'+d.d]; });
+        b.style.borderColor = all ? '#5a9e4a' : '';
+      } else {
+        b.style.borderColor = '';
+      }
+    }
+    updateMapBg();
+  };
+
+  /* 5) Кнопка НАЧАТЬ на всякий случай перепривязывается */
+  var bsBtn = document.getElementById('btnStart');
+  if(bsBtn){
+    bsBtn.onclick = function(){
+      try{ blip(); }catch(e){}
+      try{ openDoor(1); }catch(e){ console.error('openDoor(1):', e); }
+    };
+  }
+
+  /* 6) Запуск всего сайта */
+  try{ snowInit(); }catch(e){ console.error('snowInit:', e); }
+  try{ snowLoop(0); }catch(e){ console.error('snowLoop:', e); }
+  try{ sizeConf(); confLoop(); }catch(e){ console.error('conf:', e); }
+  try{ sizeMap(); }catch(e){ console.error('sizeMap:', e); }
+  try{ buildNodes(); updNodes(); updProg(); }catch(e){ console.error('nodes:', e); }
+  try{ updateMapBg(); }catch(e){}
+  try{ requestAnimationFrame(mapLoop); }catch(e){ console.error('mapLoop:', e); }
+  try{
+    setInterval(function(){
+      var cal = document.getElementById('cal');
+      if(cal && cal.classList.contains('on')) openCal._tick = 1;
+    }, 1000);
+  }catch(e){}
+
+})();
 </script>
 </body>
 </html>
