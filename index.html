@@ -3308,104 +3308,129 @@ blip = function(){
     }, 1000);
   }catch(e){}
 })();
- 
-/* ===== ФИНАЛЬНЫЙ ПАТЧ: музыка письма (letter.mp3) через MutationObserver ===== */
+
+/* ===== ФИНАЛЬНЫЙ ПАТЧ: музыка стартует сразу на цифрах (letter.mp3) ===== */
 (function(){
-  if(window.__letterMusicV2) return;
-  window.__letterMusicV2 = true;
+  if(window.__finaleMusicV3) return;
+  window.__finaleMusicV3 = true;
 
-  var letterA = new Audio('photos/letter.mp3');
-  letterA.loop = true;
-  letterA.preload = 'auto';
-  letterA.volume = 0;
+  var finaleA = new Audio();
+  finaleA.loop = true;
+  finaleA.preload = 'auto';
+  finaleA.volume = 0;
 
-  var TARGET = 0.22;
-  var step = 0.02;
+  var TARGET_VOL = 0.25;
+  var STEP = 0.02;
   var curVol = 0;
-  var want = false;
-  var started = false;
+  var finaleMode = false;
 
-  letterA.addEventListener('error', function(){
-    console.warn('[letter music] ошибка: photos/letter.mp3 не читается', letterA.error && letterA.error.code);
+  var srcs = ['photos/letter.mp3', 'photos/music_12.mp3', 'photos/music.mp3'];
+  var srcIdx = 0;
+
+  function loadFinale(){
+    if(srcIdx >= srcs.length) return;
+    finaleA.src = srcs[srcIdx];
+    finaleA.load();
+    console.log('[finale music] пробую:', srcs[srcIdx]);
+  }
+
+  finaleA.addEventListener('error', function(){
+    console.warn('[finale music] не читается:', srcs[srcIdx]);
+    srcIdx++;
+    if(srcIdx < srcs.length){
+      loadFinale();
+      if(finaleMode) finaleA.play().catch(function(){});
+    } else {
+      console.warn('[finale music] ни один файл не подошёл');
+    }
   });
 
-  /* Глушим все фоновые плееры */
+  loadFinale();
+
   function silenceOthers(){
-    ['__v4_bg','__v4_day','__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
-      var a = window[k];
-      if(a && typeof a.pause === 'function'){
-        try{ a.pause(); }catch(e){}
-        try{ a.volume = 0; }catch(e){}
-      }
-    });
+    if(window.__v4_bg){ try{ window.__v4_bg.pause(); window.__v4_bg.volume = 0; }catch(e){} }
+    if(window.__v4_day){ try{ window.__v4_day.pause(); window.__v4_day.volume = 0; }catch(e){} }
     document.querySelectorAll('audio').forEach(function(a){
-      if(a === letterA) return;
-      try{ a.pause(); a.volume = 0; }catch(e){}
+      if(a !== finaleA){ try{ a.pause(); a.volume = 0; }catch(e){} }
+    });
+    document.querySelectorAll('video').forEach(function(v){
+      try{ v.pause(); }catch(e){}
     });
   }
 
-  function tick(){
-    if(!started) return;
-    if(want){
+  function patchBgPlay(a){
+    if(!a || a.__patchedFinale) return;
+    a.__patchedFinale = true;
+    var origPlay = a.play.bind(a);
+    a.play = function(){
+      if(finaleMode) return Promise.resolve();
+      return origPlay();
+    };
+  }
+  patchBgPlay(window.__v4_bg);
+  patchBgPlay(window.__v4_day);
+
+  setInterval(function(){
+    if(finaleMode){
       silenceOthers();
-      if(letterA.paused) letterA.play().catch(function(){});
-      if(curVol < TARGET){ curVol = Math.min(TARGET, curVol + step); letterA.volume = curVol; }
+      if(finaleA.paused) finaleA.play().catch(function(){});
+      if(curVol < TARGET_VOL){
+        curVol = Math.min(TARGET_VOL, curVol + STEP);
+        finaleA.volume = curVol;
+      }
     } else {
-      if(curVol > 0){ curVol = Math.max(0, curVol - step); letterA.volume = curVol; }
-      else if(!letterA.paused) letterA.pause();
+      if(curVol > 0){
+        curVol = Math.max(0, curVol - STEP);
+        finaleA.volume = curVol;
+      } else if(!finaleA.paused){
+        finaleA.pause();
+      }
     }
-  }
+  }, 80);
 
-  function startAudio(){
-    if(started) return;
-    started = true;
-    setInterval(tick, 80);
-    if(want) letterA.play().catch(function(){});
-  }
-
-  document.addEventListener('click', startAudio, { once: true });
-  document.addEventListener('touchstart', startAudio, { once: true });
-
-  function onShowLetter(){
-    want = true;
+  function startFinaleMusic(){
+    if(finaleMode) return;
+    finaleMode = true;
     curVol = 0;
-    letterA.volume = 0;
-    letterA.currentTime = 0;
-    silenceOthers();
-    letterA.play().catch(function(){});
-    if(!started) startAudio();
-  }
-
-  function onHideLetter(){
-    want = false;
-  }
-
-  /* Наблюдаем за экраном letter */
-  var letterEl = document.getElementById('letter');
-  if(letterEl){
-    var wasOn = letterEl.classList.contains('on');
-    var obs = new MutationObserver(function(){
-      var isOn = letterEl.classList.contains('on');
-      if(isOn && !wasOn){ onShowLetter(); }
-      if(!isOn && wasOn){ onHideLetter(); }
-      wasOn = isOn;
+    finaleA.volume = 0;
+    finaleA.currentTime = 0;
+    if(!finaleA.src || finaleA.error) loadFinale();
+    finaleA.play().catch(function(err){
+      console.warn('[finale music] play() заблокирован:', err && err.name);
     });
-    obs.observe(letterEl, { attributes: true, attributeFilter: ['class'] });
+    silenceOthers();
   }
 
-  /* Перехватываем openLetter и show на всякий случай */
-  var _openLetter = openLetter;
+  function stopFinaleMusic(){
+    finaleMode = false;
+  }
+
+  /* Запуск ровно в момент открытия цифр/письма */
+  var prevOpenLetter = openLetter;
   openLetter = function(){
-    _openLetter.apply(this, arguments);
-    onShowLetter();
+    startFinaleMusic();
+    return prevOpenLetter.apply(this, arguments);
   };
 
-  var _show = show;
+  var prevShow = show;
   show = function(id){
-    _show.apply(this, arguments);
-    if(id === 'letter') onShowLetter();
-    else if(want) onHideLetter();
+    if(id === 'letter'){
+      startFinaleMusic();
+    } else {
+      stopFinaleMusic();
+    }
+    return prevShow.apply(this, arguments);
   };
+
+  ['openCal','openDoor','startGame','openMem'].forEach(function(fnName){
+    if(typeof window[fnName] === 'function'){
+      var orig = window[fnName];
+      window[fnName] = function(){
+        stopFinaleMusic();
+        return orig.apply(this, arguments);
+      };
+    }
+  });
 })();
 </script>
 </body>
