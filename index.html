@@ -3170,125 +3170,6 @@ blip = function(){
     }
   });
 })();
-
-/* ===== ПАТЧ: своя песня в финальном письме + принудительное глушение фона ===== */
-(function(){
-  if(window.__letterMusic) return;
-  window.__letterMusic = true;
-
-  var letterA = new Audio();
-  letterA.src = 'photos/letter.mp3';
-  letterA.loop = true;
-  letterA.preload = 'auto';
-  letterA.volume = 0;
-
-  var targetVol = 0.22;
-  var step = 0.02, tickMs = 60;
-  var curVol = 0;
-  var want = false;
-  var started = false;
-
-  letterA.onerror = function(){
-    console.warn('[letter music] ошибка: photos/letter.mp3 не читается');
-  };
-
-  /* Принудительно глушим все «наши» фоновые плееры */
-  function silenceBackground(){
-    ['__v4_bg','__v4_day','__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
-      var a = window[k];
-      if(a && typeof a.pause === 'function'){
-        try{ a.pause(); }catch(e){}
-        try{ a.volume = 0; }catch(e){}
-      }
-    });
-    /* и все <audio> в DOM (кроме нашей) */
-    document.querySelectorAll('audio').forEach(function(a){
-      if(a === letterA) return;
-      try{ a.pause(); a.volume = 0; }catch(e){}
-    });
-    /* и видео в воспоминаниях, если осталось открытым */
-    document.querySelectorAll('video').forEach(function(v){
-      try{ v.pause(); }catch(e){}
-    });
-  }
-
-  function tick(){
-    if(!started) return;
-    if(want){
-      if(letterA.paused) letterA.play().catch(function(){});
-      if(curVol < targetVol){ curVol = Math.min(targetVol, curVol + step); letterA.volume = curVol; }
-    } else {
-      if(curVol > 0){ curVol = Math.max(0, curVol - step); letterA.volume = curVol; }
-      else if(!letterA.paused) letterA.pause();
-    }
-  }
-
-  function startAudio(){
-    if(started) return;
-    started = true;
-    setInterval(tick, tickMs);
-    if(want){
-      letterA.play().catch(function(){});
-    }
-  }
-  document.addEventListener('click', startAudio, { once: true });
-  document.addEventListener('touchstart', startAudio, { once: true });
-
-  /* Открытие письма — включаем песню, глушим фон */
-  var _openLetter = openLetter;
-  openLetter = function(){
-    _openLetter.apply(this, arguments);
-    want = true;
-    curVol = 0;
-    letterA.volume = 0;
-    letterA.currentTime = 0;
-
-    /* Жёстко глушим фон — и сразу, и на всякий случай ещё раз через 100 мс,
-       если патч фоновой музыки в этот момент пытается что-то запустить */
-    silenceBackground();
-    setTimeout(silenceBackground, 100);
-    setTimeout(silenceBackground, 300);
-    setTimeout(silenceBackground, 800);
-
-    letterA.play().catch(function(){});
-    if(!started) startAudio();
-  };
-
-  /* При уходе с письма — песня затихает, фон возвращается сам (его патч сам это сделает) */
-  ['openCal','openDoor','startGame','openMem'].forEach(function(fn){
-    if(typeof window[fn] === 'function'){
-      var orig = window[fn];
-      window[fn] = function(){
-        if(want){
-          want = false;
-          /* Позволяем фоновому плееру v4 снова запуститься — он сам это делает на show() */
-        }
-        return orig.apply(this, arguments);
-      };
-    }
-  });
-
-  /* Если письмо открыто напрямую через show('letter') — тоже ловим */
-  var _show = show;
-  show = function(id){
-    _show.apply(this, arguments);
-    if(id === 'letter'){
-      want = true;
-      curVol = 0;
-      letterA.volume = 0;
-      letterA.currentTime = 0;
-      silenceBackground();
-      setTimeout(silenceBackground, 100);
-      setTimeout(silenceBackground, 300);
-      setTimeout(silenceBackground, 800);
-      letterA.play().catch(function(){});
-      if(!started) startAudio();
-    } else if(want){
-      want = false;
-    }
-  };
-})();
-
 /* ===== ФИНАЛЬНЫЙ ЗАПУСК + КАРТА + СЕЗОННЫЙ ФОН ===== */
 (function(){
 
@@ -3425,7 +3306,105 @@ blip = function(){
       if(cal && cal.classList.contains('on')) openCal._tick = 1;
     }, 1000);
   }catch(e){}
+})();
+ 
+/* ===== ФИНАЛЬНЫЙ ПАТЧ: музыка письма (letter.mp3) через MutationObserver ===== */
+(function(){
+  if(window.__letterMusicV2) return;
+  window.__letterMusicV2 = true;
 
+  var letterA = new Audio('photos/letter.mp3');
+  letterA.loop = true;
+  letterA.preload = 'auto';
+  letterA.volume = 0;
+
+  var TARGET = 0.22;
+  var step = 0.02;
+  var curVol = 0;
+  var want = false;
+  var started = false;
+
+  letterA.addEventListener('error', function(){
+    console.warn('[letter music] ошибка: photos/letter.mp3 не читается', letterA.error && letterA.error.code);
+  });
+
+  /* Глушим все фоновые плееры */
+  function silenceOthers(){
+    ['__v4_bg','__v4_day','__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
+      var a = window[k];
+      if(a && typeof a.pause === 'function'){
+        try{ a.pause(); }catch(e){}
+        try{ a.volume = 0; }catch(e){}
+      }
+    });
+    document.querySelectorAll('audio').forEach(function(a){
+      if(a === letterA) return;
+      try{ a.pause(); a.volume = 0; }catch(e){}
+    });
+  }
+
+  function tick(){
+    if(!started) return;
+    if(want){
+      silenceOthers();
+      if(letterA.paused) letterA.play().catch(function(){});
+      if(curVol < TARGET){ curVol = Math.min(TARGET, curVol + step); letterA.volume = curVol; }
+    } else {
+      if(curVol > 0){ curVol = Math.max(0, curVol - step); letterA.volume = curVol; }
+      else if(!letterA.paused) letterA.pause();
+    }
+  }
+
+  function startAudio(){
+    if(started) return;
+    started = true;
+    setInterval(tick, 80);
+    if(want) letterA.play().catch(function(){});
+  }
+
+  document.addEventListener('click', startAudio, { once: true });
+  document.addEventListener('touchstart', startAudio, { once: true });
+
+  function onShowLetter(){
+    want = true;
+    curVol = 0;
+    letterA.volume = 0;
+    letterA.currentTime = 0;
+    silenceOthers();
+    letterA.play().catch(function(){});
+    if(!started) startAudio();
+  }
+
+  function onHideLetter(){
+    want = false;
+  }
+
+  /* Наблюдаем за экраном letter */
+  var letterEl = document.getElementById('letter');
+  if(letterEl){
+    var wasOn = letterEl.classList.contains('on');
+    var obs = new MutationObserver(function(){
+      var isOn = letterEl.classList.contains('on');
+      if(isOn && !wasOn){ onShowLetter(); }
+      if(!isOn && wasOn){ onHideLetter(); }
+      wasOn = isOn;
+    });
+    obs.observe(letterEl, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  /* Перехватываем openLetter и show на всякий случай */
+  var _openLetter = openLetter;
+  openLetter = function(){
+    _openLetter.apply(this, arguments);
+    onShowLetter();
+  };
+
+  var _show = show;
+  show = function(id){
+    _show.apply(this, arguments);
+    if(id === 'letter') onShowLetter();
+    else if(want) onHideLetter();
+  };
 })();
 </script>
 </body>
