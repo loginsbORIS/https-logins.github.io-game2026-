@@ -4073,6 +4073,124 @@ blip = function(){
     if(isFinaleScreen() && audio.paused) startFinaleAudio();
   }, { capture: true, passive: true });
 })();
+ 
+/* ===== РАБОЧИЙ ФИНАЛ: музыка письма через iframe (обход старого блокировщика) ===== */
+(function(){
+  if(window.__iframeFinaleAudio) return;
+  window.__iframeFinaleAudio = true;
+
+  /* 1) Скрытый iframe → получаем чистый Audio из отдельного realm */
+  var fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;width:1px;height:1px;left:-9999px;top:-9999px;border:0;opacity:0;pointer-events:none;';
+  document.body.appendChild(fr);
+
+  var IframeAudio = fr.contentWindow.Audio;
+  var letterAudio = new IframeAudio('photos/letter.mp3');
+  letterAudio.loop = true;
+  letterAudio.preload = 'auto';
+  letterAudio.volume = 0;
+
+  var active = false;
+  var fadeIv = null;
+  var curVol = 0;
+
+  /* 2) Глушим основной фон, пока играет письмо */
+  function muteMain(){
+    ['__v4_bg','__v4_day'].forEach(function(k){
+      var a = window[k];
+      if(a && typeof a.pause === 'function'){
+        try{ a.pause(); a.volume = 0; a.muted = true; }catch(e){}
+      }
+    });
+  }
+  function unmuteMain(){
+    ['__v4_bg','__v4_day'].forEach(function(k){
+      var a = window[k];
+      if(a && typeof a.pause === 'function'){
+        try{ a.muted = false; }catch(e){}
+      }
+    });
+  }
+
+  function startMusic(){
+    if(active) return;
+    active = true;
+    muteMain();
+
+    try{ letterAudio.currentTime = 0; }catch(e){}
+    curVol = 0;
+    letterAudio.volume = 0;
+
+    /* СИНХРОННЫЙ вызов внутри клика — браузер разрешает звук */
+    var p = letterAudio.play();
+    if(p && p.catch){
+      p.catch(function(err){
+        console.warn('[iframe finale] play blocked:', err && err.name);
+      });
+    }
+
+    clearInterval(fadeIv);
+    fadeIv = setInterval(function(){
+      if(!active){ clearInterval(fadeIv); return; }
+      muteMain();
+      if(letterAudio.paused){
+        letterAudio.play().catch(function(){});
+      }
+      if(curVol < 0.25){
+        curVol = Math.min(0.25, curVol + 0.02);
+        letterAudio.volume = curVol;
+      }
+    }, 60);
+  }
+
+  function stopMusic(){
+    if(!active) return;
+    active = false;
+    clearInterval(fadeIv);
+    try{ letterAudio.pause(); }catch(e){}
+    curVol = 0;
+    letterAudio.volume = 0;
+    unmuteMain();
+  }
+
+  /* 3) Перехват кнопки ОТКРЫТЬ ПИСЬМО — синхронно в клике */
+  var btnPlay = document.getElementById('btnPlay');
+  if(btnPlay){
+    btnPlay.addEventListener('click', function(){
+      if(typeof doorFinal !== 'undefined' && doorFinal){
+        startMusic();
+      }
+    }, true);
+  }
+
+  /* 4) Перехват openLetter и show */
+  var origOpenLetter = openLetter;
+  openLetter = function(){
+    startMusic();
+    return origOpenLetter.apply(this, arguments);
+  };
+
+  var origShow = show;
+  show = function(id){
+    if(id === 'letter'){
+      startMusic();
+    } else {
+      stopMusic();
+    }
+    return origShow.apply(this, arguments);
+  };
+
+  /* 5) Страховка: если на письме/цифрах звук молчит — запускаем по тапу */
+  document.addEventListener('click', function(){
+    var s = document.querySelector('.screen.on');
+    var isLetter = (s && s.id === 'letter');
+    var ov = document.getElementById('finaleOverlayV5') || document.getElementById('countdownOv');
+    var isOv = ov && getComputedStyle(ov).display !== 'none';
+    if((isLetter || isOv) && letterAudio.paused){
+      letterAudio.play().catch(function(){});
+    }
+  }, true);
+})();
 </script>
 </body>
 </html>
