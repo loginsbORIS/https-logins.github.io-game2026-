@@ -3956,6 +3956,123 @@ blip = function(){
     return prevShow.apply(this, arguments);
   };
 })();
+ 
+/* ===== АБСОЛЮТНЫЙ ФИНАЛ: letter.mp3 по клику ===== */
+(function(){
+  if(window.__absoluteFinale) return;
+  window.__absoluteFinale = true;
+
+  var audio = new Audio('photos/letter.mp3');
+  audio.loop = true;
+  audio.preload = 'auto';
+  audio.volume = 0.25;
+  window.__finaleLetterAudio = audio;
+
+  var finaleActive = false;
+  var origPlay = HTMLMediaElement.prototype.play;
+
+  /* Блокируем все остальные аудио, когда идёт финал */
+  HTMLMediaElement.prototype.play = function(){
+    if(this === audio) return origPlay.apply(this, arguments);
+    if(this instanceof HTMLVideoElement) return origPlay.apply(this, arguments);
+    if(finaleActive){
+      try{ this.pause(); this.volume = 0; }catch(e){}
+      return Promise.resolve();
+    }
+    return origPlay.apply(this, arguments);
+  };
+
+  function muteOthers(){
+    ['__v4_bg','__v4_day','__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
+      var a = window[k];
+      if(a && typeof a.pause === 'function'){
+        try{ a.pause(); a.volume = 0; }catch(e){}
+      }
+    });
+    document.querySelectorAll('audio').forEach(function(a){
+      if(a !== audio){ try{ a.pause(); a.volume = 0; }catch(e){} }
+    });
+  }
+
+  var fadeTimer = null;
+  function startFinaleAudio(){
+    if(finaleActive) return;
+    finaleActive = true;
+    muteOthers();
+    audio.currentTime = 0;
+    audio.volume = 0;
+    var p = origPlay.call(audio);
+    if(p && p.catch){
+      p.catch(function(err){
+        console.warn('[absolute finale] play blocked:', err && err.name);
+      });
+    }
+    clearInterval(fadeTimer);
+    var v = 0;
+    fadeTimer = setInterval(function(){
+      if(!finaleActive) return;
+      v = Math.min(0.25, v + 0.02);
+      audio.volume = v;
+      if(audio.paused) origPlay.call(audio).catch(function(){});
+    }, 80);
+  }
+
+  function stopFinaleAudio(){
+    finaleActive = false;
+    clearInterval(fadeTimer);
+    try{ audio.pause(); }catch(e){}
+    audio.volume = 0;
+  }
+
+  function isFinaleScreen(){
+    var s = document.querySelector('.screen.on');
+    if(s && s.id === 'letter') return true;
+    var ovs = ['finaleOverlayV5','countdownOv','finaleOverlay'];
+    for(var i=0; i<ovs.length; i++){
+      var el = document.getElementById(ovs[i]);
+      if(el){
+        var st = getComputedStyle(el);
+        if(st.display !== 'none' && parseFloat(st.opacity) > 0.01) return true;
+      }
+    }
+    return false;
+  }
+
+  /* Клик по кнопке ОТКРЫТЬ ПИСЬМО — запускаем синхронно */
+  var btnPlay = document.getElementById('btnPlay');
+  if(btnPlay){
+    btnPlay.addEventListener('click', function(){
+      if(typeof doorFinal !== 'undefined' && doorFinal){
+        startFinaleAudio();
+      }
+    }, true);
+  }
+
+  /* Перехват openLetter и show */
+  var prevOpenLetter = openLetter;
+  openLetter = function(){
+    startFinaleAudio();
+    return prevOpenLetter.apply(this, arguments);
+  };
+
+  var prevShow = show;
+  show = function(id){
+    if(id === 'letter'){
+      startFinaleAudio();
+    } else if(id !== 'door') {
+      stopFinaleAudio();
+    }
+    return prevShow.apply(this, arguments);
+  };
+
+  /* Страховка: если оказались на письме/цифрах и звук молчит — запускаем по тапу */
+  document.addEventListener('click', function(){
+    if(isFinaleScreen() && audio.paused) startFinaleAudio();
+  }, true);
+  document.addEventListener('touchstart', function(){
+    if(isFinaleScreen() && audio.paused) startFinaleAudio();
+  }, { capture: true, passive: true });
+})();
 </script>
 </body>
 </html>
