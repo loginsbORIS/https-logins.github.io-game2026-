@@ -3717,6 +3717,147 @@ blip = function(){
     requestAnimationFrame(function(){ showStep(); });
   };
 })();
+ 
+/* ===== ФИНАЛЬНЫЙ ПАТЧ: музыка на цифрах + письмо (letter.mp3) ===== */
+(function(){
+  if(window.__ultimateFinaleAudio) return;
+  window.__ultimateFinaleAudio = true;
+
+  var sources = ['photos/letter.mp3', 'photos/music_12.mp3', 'photos/music.mp3'];
+  var srcIdx = 0;
+
+  var myAudio = new Audio();
+  myAudio.loop = true;
+  myAudio.preload = 'auto';
+  myAudio.volume = 0;
+
+  function loadSrc(i){
+    if(i >= sources.length) return;
+    srcIdx = i;
+    myAudio.src = sources[i];
+    myAudio.load();
+    console.log('[ultimate] src:', sources[i]);
+  }
+  myAudio.addEventListener('error', function(){
+    console.warn('[ultimate] ошибка:', sources[srcIdx], myAudio.error);
+    if(srcIdx < sources.length - 1) loadSrc(srcIdx + 1);
+  });
+  myAudio.addEventListener('playing', function(){ console.log('[ultimate] ▶ играет'); });
+  myAudio.addEventListener('pause',   function(){ console.log('[ultimate] ⏸ пауза'); });
+  loadSrc(0);
+
+  var TARGET = 0.28, STEP = 0.02, cur = 0;
+  var unlocked = false;
+  var trackedAudios = [];
+
+  /* Перехватываем play() на уровне HTMLMediaElement:
+     - Все аудио, которые пытаются играть — запоминаем в trackedAudios.
+     - Пока мы на финале — другие аудио не могут запуститься.
+     - Только myAudio разрешён. */
+  var origPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function(){
+    if(this !== myAudio && trackedAudios.indexOf(this) === -1){
+      trackedAudios.push(this);
+    }
+    if(this === myAudio) return origPlay.apply(this, arguments);
+    if(isFinaleVisible()) return Promise.resolve();
+    return origPlay.apply(this, arguments);
+  };
+
+  function isFinaleVisible(){
+    // 1) Экран письма активен?
+    var on = document.querySelector('.screen.on');
+    if(on && on.id === 'letter') return true;
+
+    // 2) Оверлей с цифрами?
+    var ids = ['finaleOverlayV5','countdownOv','finaleOverlay','finale'];
+    for(var i=0; i<ids.length; i++){
+      var el = document.getElementById(ids[i]);
+      if(el){
+        var st = getComputedStyle(el);
+        if(st.display !== 'none'){
+          var op = parseFloat(st.opacity);
+          if(!isNaN(op) && op > 0.001) return true;
+        }
+      }
+    }
+
+    // 3) Фолбэк — ищем любой полноэкранный тёмный fixed-элемент
+    var kids = document.body.children;
+    for(var j=0; j<kids.length; j++){
+      var k = kids[j];
+      if(k.id === 'letter' || k.id === 'title' || k.tagName === 'CANVAS') continue;
+      var st2 = getComputedStyle(k);
+      if(st2.position !== 'fixed') continue;
+      if(st2.display === 'none') continue;
+      var r = k.getBoundingClientRect();
+      if(r.width < window.innerWidth * 0.85) continue;
+      if(r.height < window.innerHeight * 0.85) continue;
+      var bg = st2.backgroundColor || '';
+      var m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if(m && parseInt(m[1])+parseInt(m[2])+parseInt(m[3]) < 150){
+        var op2 = parseFloat(st2.opacity);
+        if(!isNaN(op2) && op2 > 0.001) return true;
+      }
+    }
+    return false;
+  }
+
+  /* Разблокировка аудио на первом же клике/тапе */
+  function unlock(){
+    if(unlocked) return;
+    unlocked = true;
+    myAudio.volume = 0.0001;
+    var p = myAudio.play();
+    if(p && p.then){
+      p.then(function(){
+        myAudio.pause();
+        myAudio.currentTime = 0;
+        myAudio.volume = 0;
+      }).catch(function(){});
+    }
+  }
+  document.addEventListener('click',      unlock, { once: true, capture: true });
+  document.addEventListener('touchstart', unlock, { once: true, capture: true, passive: true });
+
+  var lastAttempt = 0;
+  setInterval(function(){
+    var isF = isFinaleVisible();
+    if(isF){
+      /* Глушим всё старое */
+      trackedAudios.forEach(function(a){
+        try{ if(!a.paused){ a.pause(); a.volume = 0; } }catch(e){}
+      });
+      /* Играем свою */
+      if(myAudio.paused){
+        var now = Date.now();
+        if(now - lastAttempt > 300){
+          lastAttempt = now;
+          var p = myAudio.play();
+          if(p && p.catch){
+            p.catch(function(err){
+              console.warn('[ultimate] play rejected:', err && err.name);
+            });
+          }
+        }
+      }
+      if(cur < TARGET){
+        cur = Math.min(TARGET, cur + STEP);
+        myAudio.volume = cur;
+      }
+    } else {
+      if(!myAudio.paused){
+        if(cur > 0){
+          cur = Math.max(0, cur - STEP);
+          myAudio.volume = cur;
+        } else {
+          myAudio.pause();
+        }
+      }
+      cur = 0;
+    }
+  }, 100);
+})();
 </script>
 </body>
 </html>
