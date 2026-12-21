@@ -3858,6 +3858,104 @@ blip = function(){
     }
   }, 100);
 })();
+ 
+/* ===== СУПЕР-ФИНАЛ: музыка письма запускается синхронно на цифрах ===== */
+(function(){
+  if(window.__superFinale) return;
+  window.__superFinale = true;
+
+  /* 1) Чистый native play (в обход любых старых обёрток) */
+  var fr = document.createElement('iframe');
+  fr.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  var nativePlay = fr.contentWindow.HTMLMediaElement.prototype.play;
+  var nativePause = fr.contentWindow.HTMLMediaElement.prototype.pause;
+
+  /* 2) Свой аудио-элемент (не в DOM, чтобы старые патчи не могли его запаузить) */
+  var finaleAudio = new Audio('photos/letter.mp3');
+  finaleAudio.loop = true;
+  finaleAudio.preload = 'auto';
+  finaleAudio.volume = 0;
+
+  var isFinale = false;
+  var targetVol = 0.25;
+  var curVol = 0;
+
+  /* 3) Блокируем ВСЕ другие аудио, пока активен финал */
+  var origProtoPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function(){
+    if(this === finaleAudio) return nativePlay.apply(this, arguments);
+    if(this instanceof HTMLVideoElement) return origProtoPlay.apply(this, arguments);
+    if(isFinale) return Promise.resolve();          /* блокируем старые плееры */
+    return origProtoPlay.apply(this, arguments);
+  };
+
+  /* 4) Глушим уже играющие фоновые плееры */
+  function killBackground(){
+    ['__v4_bg','__v4_day','__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
+      var a = window[k];
+      if(a && typeof a.pause === 'function'){
+        try{ a.pause(); }catch(e){}
+        try{ a.volume = 0; }catch(e){}
+      }
+    });
+  }
+
+  function startFinale(){
+    isFinale = true;
+    killBackground();
+    try{ finaleAudio.currentTime = 0; }catch(e){}
+    finaleAudio.volume = 0;
+    curVol = 0;
+    /* СИНХРОННЫЙ вызов — происходит прямо внутри пользовательского клика */
+    try{
+      var p = nativePlay.call(finaleAudio);
+      if(p && p.catch){
+        p.catch(function(err){ console.warn('[super-finale] play blocked:', err); });
+      }
+    }catch(e){ console.warn('[super-finale] err:', e); }
+  }
+
+  function stopFinale(){
+    isFinale = false;
+    try{ nativePause.call(finaleAudio); }catch(e){}
+    curVol = 0;
+    finaleAudio.volume = 0;
+  }
+
+  /* 5) Плавное появление громкости + подстраховка */
+  setInterval(function(){
+    if(isFinale){
+      killBackground();
+      if(finaleAudio.paused){
+        nativePlay.call(finaleAudio).catch(function(){});
+      }
+      if(curVol < targetVol){
+        curVol = Math.min(targetVol, curVol + 0.02);
+        finaleAudio.volume = curVol;
+      }
+    } else if(curVol > 0){
+      curVol = Math.max(0, curVol - 0.02);
+      finaleAudio.volume = curVol;
+    }
+  }, 60);
+
+  /* 6) Перехватываем именно openLetter — вызывается синхронно из клика */
+  var prevOpenLetter = openLetter;
+  openLetter = function(){
+    startFinale();
+    return prevOpenLetter.apply(this, arguments);
+  };
+
+  /* 7) Останавливаем при уходе с письма */
+  var prevShow = show;
+  show = function(id){
+    if(id !== 'letter' && id !== 'finaleOverlayV5' && id !== 'countdownOv' && id !== 'finaleOverlay'){
+      stopFinale();
+    }
+    return prevShow.apply(this, arguments);
+  };
+})();
 </script>
 </body>
 </html>
