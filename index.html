@@ -3944,6 +3944,75 @@ blip = function(){
 
   console.log('[gallery v8] готово');
 })();
+ 
+/* ===== ПАТЧ: принудительный запуск видео v8 + диагностика ===== */
+(function(){
+  if(window.__videoForceV8) return;
+  window.__videoForceV8 = true;
+
+  function attach(){
+    var vid = document.getElementById('v8Vid');
+    if(!vid) return false;
+
+    /* Принудительно стартуем, как только браузер загрузит данные */
+    vid.addEventListener('loadeddata', function(){
+      console.log('[v8 force] loadeddata, пробую play()');
+      vid.muted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.play().catch(function(err){
+        console.warn('[v8 force] play fail:', err && err.name);
+      });
+    });
+
+    vid.addEventListener('playing', function(){
+      console.log('[v8 force] ▶ VIDEO PLAYING, currentTime=' + vid.currentTime);
+    });
+    vid.addEventListener('pause', function(){
+      console.log('[v8 force] ⏸ VIDEO PAUSED');
+    });
+    vid.addEventListener('error', function(){
+      console.warn('[v8 force] ❌ video error code:', vid.error && vid.error.code);
+    });
+    vid.addEventListener('stalled', function(){
+      console.warn('[v8 force] ⚠ video stalled');
+    });
+
+    /* Каждые 2 секунды проверяем состояние, если видео отображается */
+    setInterval(function(){
+      if(vid.style.display !== 'none' && vid.src){
+        console.log(
+          '[v8 state] paused=' + vid.paused +
+          ' t=' + vid.currentTime.toFixed(1) +
+          ' ready=' + vid.readyState +
+          ' err=' + (vid.error ? vid.error.code : 0) +
+          ' src=' + vid.src.split('/').pop()
+        );
+      }
+    }, 2000);
+
+    /* Клик по видео / по рамке — запустить, если на паузе */
+    document.querySelector('.poltop').addEventListener('click', function(e){
+      if(vid.style.display === 'none') return;
+      if(vid.paused){
+        vid.muted = true;
+        vid.play().catch(function(err){
+          console.warn('[v8 force] click play fail:', err && err.name);
+        });
+      }
+    }, true);
+
+    return true;
+  }
+
+  /* Если элемента ещё нет — ждём */
+  if(!attach()){
+    var iv = setInterval(function(){
+      if(attach()) clearInterval(iv);
+    }, 300);
+    setTimeout(function(){ clearInterval(iv); }, 5000);
+  }
+})();
 </script>
 </body>
 </html>
