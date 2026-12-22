@@ -4060,6 +4060,26 @@ blip = function(){
 
   console.log('[gallery v8] готово');
 })();
+ 
+/* ===== ПАТЧ: снег не мешает видео в воспоминаниях ===== */
+(function(){
+  if(window.__snowVsVideo) return;
+  window.__snowVsVideo = true;
+
+  var origSnowAllowed = snowAllowed;
+  snowAllowed = function(){
+    var scr = document.querySelector('.screen.on');
+    var id = scr ? scr.id : '';
+    if(id === 'map' || id === 'letter' || id === '') return false;
+
+    /* Если открыто воспоминание и на экране играет видео — снег не рисуем */
+    if(id === 'mem'){
+      var v = document.getElementById('v8Vid');
+      if(v && v.style.display !== 'none' && v.src && !v.paused) return false;
+    }
+    return (curM === 1 || curM === 2 || curM === 12);
+  };
+})();
 </script>
 </body>
 </html>
