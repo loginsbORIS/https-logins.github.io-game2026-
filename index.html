@@ -3736,6 +3736,88 @@ blip = function(){
     setTimeout(function(){ clearInterval(iv); }, 5000);
   }
 })();
+ 
+/* ===== ПАТЧ: обход блокировки play() для видео через iframe ===== */
+(function(){
+  if(window.__videoNativePlay) return;
+  window.__videoNativePlay = true;
+
+  /* Чистый native play из отдельного контекста (iframe) */
+  var fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;width:1px;height:1px;left:-9999px;top:-9999px;border:0;opacity:0;pointer-events:none';
+  document.body.appendChild(fr);
+  var nativePlay = fr.contentWindow.HTMLMediaElement.prototype.play;
+
+  function attach(){
+    var vid = document.getElementById('v8Vid');
+    if(!vid) return false;
+
+    function forcePlay(tag){
+      if(!vid.src) return;
+      if(vid.style.display === 'none') return;
+      vid.muted = true;
+      vid.setAttribute('muted', '');
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('webkit-playsinline', '');
+      try{
+        var p = nativePlay.call(vid);
+        if(p && p.catch){
+          p.catch(function(err){
+            console.warn('[native video] play fail (' + tag + '):', err && err.name);
+          });
+        }
+      }catch(e){
+        console.warn('[native video] exception:', e);
+      }
+    }
+
+    /* Автозапуск, как только видео загрузилось или показалось */
+    vid.addEventListener('loadeddata', function(){ forcePlay('loadeddata'); });
+    vid.addEventListener('canplay',    function(){ forcePlay('canplay'); });
+    vid.addEventListener('playing',    function(){
+      console.log('[native video] ▶ PLAYING, t=' + vid.currentTime.toFixed(2));
+    });
+
+    /* Клик / тап по видео — принудительно запускаем или ставим на паузу */
+    vid.addEventListener('click', function(e){
+      e.stopPropagation();
+      if(vid.paused){
+        forcePlay('click');
+      } else {
+        vid.pause();
+      }
+    });
+
+    /* Страховка: пока видео на экране и стоит на паузе — каждые 500 мс пробуем запустить */
+    setInterval(function(){
+      if(vid.style.display !== 'none' && vid.src && vid.paused && vid.readyState >= 2){
+        forcePlay('interval');
+      }
+    }, 500);
+
+    /* При свайпе на видео (показ нового элемента) тоже сразу пробуем */
+    var poltop = document.querySelector('.poltop');
+    if(poltop){
+      poltop.addEventListener('touchend', function(){
+        if(vid.style.display !== 'none' && vid.src && vid.paused){
+          forcePlay('touchend');
+        }
+      }, {passive: true});
+    }
+
+    console.log('[native video] патч установлен');
+    return true;
+  }
+
+  if(!attach()){
+    var iv = setInterval(function(){
+      if(attach()) clearInterval(iv);
+    }, 300);
+    setTimeout(function(){ clearInterval(iv); }, 5000);
+  }
+})();
 </script>
 </body>
 </html>
