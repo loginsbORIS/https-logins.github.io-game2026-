@@ -3431,292 +3431,6 @@ blip = function(){
     }
   });
 })();
- 
-/* ===== ФИНАЛЬНЫЙ ПАТЧ v5: цифры + музыка письма с самого начала ===== */
-(function(){
-  if(window.__finaleV5) return;
-  window.__finaleV5 = true;
-
-  var sources = ['photos/letter.mp3', 'photos/music_12.mp3', 'photos/music.mp3'];
-  var activeSrc = null;
-  var audio = new Audio();
-  audio.loop = true;
-  audio.preload = 'auto';
-  audio.volume = 0.25;
-
-  /* 1) Заранее проверяем, какой файл реально читается */
-  function testSrc(i){
-    if(i >= sources.length){
-      console.warn('[finale] ни один аудиофайл не подошёл');
-      return;
-    }
-    var t = new Audio();
-    t.preload = 'auto';
-    var done = false;
-    t.oncanplay = function(){
-      if(done) return; done = true;
-      activeSrc = sources[i];
-      audio.src = activeSrc;
-      audio.load();
-      console.log('[finale] выбран источник:', activeSrc);
-    };
-    t.onerror = function(){
-      if(done) return; done = true;
-      console.warn('[finale] пропускаю:', sources[i]);
-      testSrc(i+1);
-    };
-    t.src = sources[i];
-    t.load();
-    setTimeout(function(){
-      if(!done && t.readyState >= 2){
-        done = true;
-        activeSrc = sources[i];
-        audio.src = activeSrc;
-        audio.load();
-        console.log('[finale] выбран источник (timeout):', activeSrc);
-      }
-    }, 2000);
-  }
-  testSrc(0);
-
-  /* 2) Глушим остальные плееры */
-  function killOthers(){
-    ['__v4_bg','__v4_day','__bgmFinal','__bgmMonth','__dayMusic'].forEach(function(k){
-      var a = window[k];
-      if(a){ try{ a.pause(); a.volume = 0; }catch(e){} }
-    });
-    document.querySelectorAll('audio').forEach(function(a){
-      if(a !== audio){ try{ a.pause(); a.volume = 0; }catch(e){} }
-    });
-    document.querySelectorAll('video').forEach(function(v){
-      try{ v.pause(); }catch(e){}
-    });
-  }
-  ['__v4_bg','__v4_day'].forEach(function(k){
-    var a = window[k];
-    if(a && !a.__blockedV5){
-      a.__blockedV5 = true;
-      var origPlay = a.play.bind(a);
-      a.play = function(){
-        if(window.__finaleActive) return Promise.resolve();
-        return origPlay();
-      };
-    }
-  });
-
-  /* 3) Кнопка ручного запуска, если браузер всё же заблокировал звук */
-  function showPlayBtn(){
-    if(document.getElementById('finalePlayBtn')) return;
-    var btn = document.createElement('button');
-    btn.id = 'finalePlayBtn';
-    btn.textContent = '🔊 Включить музыку';
-    btn.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:10001;background:#ffd23f;color:#000;border:2px solid #000;padding:10px 16px;font-family:"Press Start 2P",monospace;font-size:10px;border-radius:6px;cursor:pointer;';
-    btn.onclick = function(){
-      audio.play().catch(function(){});
-      btn.remove();
-    };
-    document.body.appendChild(btn);
-  }
-
-  function startFinaleAudio(){
-    window.__finaleActive = true;
-    killOthers();
-    if(!activeSrc){
-      activeSrc = 'photos/music.mp3';
-      audio.src = activeSrc;
-      audio.load();
-    }
-    try{ audio.currentTime = 0; }catch(e){}
-    audio.volume = 0.25;
-    var p = audio.play();
-    if(p && p.catch){
-      p.catch(function(err){
-        console.warn('[finale] play заблокирован:', err && err.name);
-        showPlayBtn();
-      });
-    }
-  }
-  function stopFinaleAudio(){
-    window.__finaleActive = false;
-    try{ audio.pause(); }catch(e){}
-    var btn = document.getElementById('finalePlayBtn');
-    if(btn) btn.remove();
-  }
-
-  /* 4) Экран с цифрами */
-  var oldOv = document.getElementById('finaleOverlayV5');
-  if(oldOv) oldOv.remove();
-
-  var ov = document.createElement('div');
-  ov.id = 'finaleOverlayV5';
-  ov.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;font-family:"Press Start 2P",monospace;opacity:0;transition:opacity .4s ease;touch-action:none;user-select:none;-webkit-user-select:none;';
-  document.body.appendChild(ov);
-
-  var box = document.createElement('div');
-  box.style.cssText = 'text-align:center;color:#fff;padding:20px;max-width:92vw;';
-  ov.appendChild(box);
-
-  var hint = document.createElement('div');
-  hint.textContent = 'держи, чтобы пропустить';
-  hint.style.cssText = 'position:absolute;bottom:9vh;left:0;right:0;text-align:center;color:#888;font-size:9px;letter-spacing:2px;opacity:0;transition:opacity .25s;pointer-events:none;';
-  ov.appendChild(hint);
-
-  var bar = document.createElement('div');
-  bar.style.cssText = 'position:absolute;bottom:calc(9vh - 16px);left:50%;transform:translateX(-50%);width:86px;height:3px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;';
-  var fill = document.createElement('div');
-  fill.style.cssText = 'width:0%;height:100%;background:#ffd23f;';
-  bar.appendChild(fill);
-  ov.appendChild(bar);
-
-  function fmt(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  var TOTAL_DAYS = 365;
-  var steps = [
-    { v: fmt(TOTAL_DAYS*86400), l: 'СЕКУНД' },
-    { v: fmt(TOTAL_DAYS*1440),  l: 'МИНУТ' },
-    { v: fmt(TOTAL_DAYS*24),    l: 'ЧАСОВ' },
-    { v: fmt(TOTAL_DAYS),       l: 'ДНЕЙ' },
-    { v: 12,                    l: 'МЕСЯЦЕВ' }
-  ];
-
-  var timers = [], idx = 0, running = false, skipped = false;
-
-  function clearT(){ timers.forEach(clearTimeout); timers = []; }
-  function showStep(){
-    if(skipped || idx >= steps.length){ showTogether(); return; }
-    var s = steps[idx++];
-    box.innerHTML = '';
-    var num = document.createElement('div');
-    num.textContent = s.v;
-    num.style.cssText = 'font-size:clamp(18px,7vw,54px);color:#ffd23f;text-shadow:0 0 30px rgba(255,210,63,.85);opacity:0;transform:scale(.4);transition:all .5s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;';
-    box.appendChild(num);
-    var lab = document.createElement('div');
-    lab.textContent = s.l;
-    lab.style.cssText = 'font-size:clamp(10px,3vw,16px);color:#fff;margin-top:18px;letter-spacing:4px;opacity:0;transform:translateY(20px);transition:all .5s ease .15s;';
-    box.appendChild(lab);
-    requestAnimationFrame(function(){
-      requestAnimationFrame(function(){
-        num.style.opacity = '1'; num.style.transform = 'scale(1)';
-        lab.style.opacity = '1'; lab.style.transform = 'translateY(0)';
-      });
-    });
-    if(typeof blip === 'function') timers.push(setTimeout(function(){ try{ blip(); }catch(e){} }, 200));
-    timers.push(setTimeout(function(){
-      num.style.opacity = '0'; num.style.transform = 'scale(1.4)';
-      lab.style.opacity = '0';
-      timers.push(setTimeout(showStep, 400));
-    }, 1500));
-  }
-
-  function showTogether(){
-    if(skipped) return;
-    box.innerHTML = '';
-    var w = document.createElement('div');
-    w.textContent = 'ВМЕСТЕ';
-    w.style.cssText = 'font-size:clamp(32px,12vw,72px);color:#ff4d5e;text-shadow:0 0 40px rgba(255,77,94,.9);opacity:0;transform:scale(.3);transition:all .8s cubic-bezier(.34,1.56,.64,1);';
-    box.appendChild(w);
-    var s = document.createElement('div');
-    s.textContent = '❤';
-    s.style.cssText = 'font-size:clamp(40px,14vw,80px);margin-top:22px;opacity:0;transform:scale(0);transition:all .6s cubic-bezier(.34,1.56,.64,1) .4s;';
-    box.appendChild(s);
-    requestAnimationFrame(function(){
-      requestAnimationFrame(function(){
-        w.style.opacity = '1'; w.style.transform = 'scale(1)';
-        s.style.opacity = '1'; s.style.transform = 'scale(1)';
-      });
-    });
-    if(typeof confetti === 'function') timers.push(setTimeout(function(){ try{ confetti(); }catch(e){} }, 400));
-    timers.push(setTimeout(function(){
-      ov.style.opacity = '0';
-      timers.push(setTimeout(function(){
-        ov.style.display = 'none';
-        ov.style.opacity = '0';
-        running = false;
-        openLetterScreenDirect();
-      }, 500));
-    }, 2500));
-  }
-
-  function openLetterScreenDirect(){
-    document.getElementById('lHead').textContent = CFG.letter.head + ' ' + CFG.letter.sub;
-    document.getElementById('lText').textContent = CFG.letter.text;
-    document.getElementById('lSig').textContent = CFG.letter.sig;
-    var origShow = window.__origShowV5 || show;
-    origShow.call(window, 'letter');
-    if(typeof confetti === 'function') confetti();
-  }
-
-  /* Долгий тап для пропуска */
-  var pressTimer = null, pressRAF = null, pressStart = 0, HOLD_MS = 1000;
-  function clearPress(){
-    if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
-    if(pressRAF){ cancelAnimationFrame(pressRAF); pressRAF = null; }
-    hint.style.opacity = '0';
-    fill.style.width = '0%';
-  }
-  function pressLoop(){
-    if(!pressTimer) return;
-    var p = Math.min(1, (performance.now() - pressStart) / HOLD_MS);
-    fill.style.width = (p * 100) + '%';
-    if(p < 1) pressRAF = requestAnimationFrame(pressLoop);
-  }
-  function skipNow(){
-    if(!running || skipped) return;
-    skipped = true;
-    clearT();
-    clearPress();
-    ov.style.opacity = '0';
-    setTimeout(function(){
-      ov.style.display = 'none';
-      ov.style.opacity = '0';
-      running = false;
-      openLetterScreenDirect();
-    }, 500);
-  }
-  ov.addEventListener('pointerdown', function(e){
-    if(!running || skipped) return;
-    if(e.cancelable) e.preventDefault();
-    pressStart = performance.now();
-    hint.style.opacity = '0.85';
-    fill.style.width = '0%';
-    pressTimer = setTimeout(function(){
-      pressTimer = null;
-      clearPress();
-      skipNow();
-    }, HOLD_MS);
-    if(pressRAF) cancelAnimationFrame(pressRAF);
-    pressRAF = requestAnimationFrame(pressLoop);
-  });
-  ov.addEventListener('pointerup', clearPress);
-  ov.addEventListener('pointercancel', clearPress);
-  ov.addEventListener('pointerleave', clearPress);
-
-  /* 5) Полностью переопределяем openLetter и show */
-  var origShow = show;
-  window.__origShowV5 = origShow;
-  show = function(id){
-    if(id === 'letter'){
-      if(!window.__finaleActive) startFinaleAudio();
-    } else {
-      stopFinaleAudio();
-    }
-    return origShow.apply(this, arguments);
-  };
-
-  openLetter = function(){
-    /* Музыка стартует СРАЗУ, синхронно внутри клика */
-    startFinaleAudio();
-    running = true;
-    skipped = false;
-    idx = 0;
-    clearT();
-    clearPress();
-    box.innerHTML = '';
-    ov.style.display = 'flex';
-    ov.style.opacity = '1';
-    requestAnimationFrame(function(){ showStep(); });
-  };
-})();
- 
 /* ===== ФИНАЛЬНЫЙ ПАТЧ: музыка на цифрах + письмо (letter.mp3) ===== */
 (function(){
   if(window.__ultimateFinaleAudio) return;
@@ -4199,7 +3913,6 @@ blip = function(){
   var poltop = document.querySelector('.poltop');
   if(!poltop) return;
 
-  /* Удаляем элементы v6, если остались */
   ['phImgV6','phVideoV6'].forEach(function(id){
     var e = document.getElementById(id);
     if(e && e.parentNode) e.parentNode.removeChild(e);
@@ -4208,7 +3921,6 @@ blip = function(){
     if(e.parentNode) e.parentNode.removeChild(e);
   });
 
-  /* CSS: правильное отображение фото и видео */
   var st = document.createElement('style');
   st.textContent =
     '.poltop img#phImgV7,.poltop video#phVideoV7{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#0c0f18!important;z-index:2!important;display:none}' +
@@ -4223,7 +3935,6 @@ blip = function(){
     '.vid-msg-v7{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:9px;color:#fff;background:rgba(0,0,0,.65);padding:6px;z-index:15;font-family:"Press Start 2P",monospace;display:none}';
   document.head.appendChild(st);
 
-  /* Элементы */
   var img = document.createElement('img');
   img.id = 'phImgV7'; img.alt = '';
 
@@ -4261,7 +3972,6 @@ blip = function(){
   var heart = document.getElementById('phHeart');
   if(heart) heart.style.display = 'none';
 
-  /* Кэш медиа per day */
   var mediaCache = {};
   var media = [], idx = 0;
 
@@ -4277,7 +3987,6 @@ blip = function(){
     arrR.classList.add('hidden');
   }
 
-  /* Загрузка фото + прогрев кэша (главное отличие от v6) */
   function preloadImage(src){
     return new Promise(function(resolve){
       var im = new Image();
@@ -4287,7 +3996,6 @@ blip = function(){
     });
   }
 
-  /* Проверка видео через fetch HEAD (не грузим весь файл) */
   function probeVideo(src){
     return fetch(src, { method: 'HEAD' })
       .then(function(r){ return r.ok ? {type: 'video', src: src} : null; })
@@ -4316,8 +4024,6 @@ blip = function(){
       vid.style.display = 'none';
       img.style.display = 'block';
       img.src = item.src;
-
-      /* Прогрев следующего фото в фоне */
       if(idx + 1 < media.length && media[idx + 1].type === 'img'){
         var nextImg = new Image();
         nextImg.src = media[idx + 1].src;
@@ -4344,7 +4050,6 @@ blip = function(){
   function next(){ if(idx < media.length - 1){ idx++; showCurrent(); } }
   function prev(){ if(idx > 0){ idx--; showCurrent(); } }
 
-  /* Клик по видео — перезапустить, если заблокировано */
   vid.addEventListener('click', function(){
     if(vid.paused){
       msg.style.display = 'none';
@@ -4367,7 +4072,6 @@ blip = function(){
 
     clearMedia();
 
-    /* Первое фото — сразу */
     var firstSrc = 'photos/' + m + '_' + d + '_1.jpg';
     media = [{type: 'img', src: firstSrc}];
     img.style.display = 'block';
@@ -4375,15 +4079,12 @@ blip = function(){
     idx = 0;
     updateArrows();
 
-    /* Остальные фото — предзагрузка через Image() → попадют в кэш браузера */
     var tasks = [];
     for(var i = 2; i <= 8; i++){
       (function(n){
         tasks.push(preloadImage('photos/' + m + '_' + d + '_' + n + '.jpg'));
       })(i);
     }
-
-    /* Видео — только проверяем существование */
     tasks.push(probeVideo('photos/' + m + '_' + d + '.mp4'));
     tasks.push(probeVideo('photos/' + m + '_' + d + '_1.mp4'));
     tasks.push(probeVideo('photos/' + m + '_' + d + '_2.mp4'));
@@ -4405,7 +4106,6 @@ blip = function(){
     setTimeout(function(){ loadDayMedia(m, d); }, 30);
   };
 
-  /* Свайпы */
   var sx = 0, sy = 0, stTime = 0, tracking = false;
   poltop.addEventListener('touchstart', function(e){
     if(e.touches.length !== 1) return;
@@ -4439,11 +4139,9 @@ blip = function(){
     if(dx < 0) next(); else prev();
   }, {passive: true});
 
-  /* Стрелки на ПК */
   arrL.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); prev(); });
   arrR.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); next(); });
 
-  /* Клик по бокам (ПК) */
   poltop.addEventListener('click', function(e){
     if(!media.length) return;
     if(e.target === vid || e.target === img || e.target === arrL || e.target === arrR) return;
@@ -4453,7 +4151,6 @@ blip = function(){
     else if(x > r.width * 0.75) next();
   });
 
-  /* Остановка видео при уходе с экрана */
   ['openCal', 'openDoor', 'startGame', 'openLetter'].forEach(function(fn){
     if(typeof window[fn] === 'function'){
       var orig = window[fn];
