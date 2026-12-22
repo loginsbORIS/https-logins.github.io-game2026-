@@ -3984,48 +3984,6 @@ blip = function(){
   };
 })();
  
-/* ===== ПАТЧ: облегчённый снег (без shadowBlur, меньше частиц) ===== */
-(function(){
-  if(window.__lightSnow) return;
-  window.__lightSnow = true;
-
-  snowLoop = function(t){
-    var scr = document.querySelector('.screen.on');
-    var id = scr ? scr.id : '';
-    var allow = false;
-
-    if(id !== 'map' && id !== 'letter' && id !== ''){
-      if(id === 'mem'){
-        var v = document.getElementById('v8Vid');
-        allow = !(v && v.style.display !== 'none' && v.src && !v.paused);
-      } else {
-        allow = (curM === 1 || curM === 2 || curM === 12);
-      }
-    }
-
-    if(!allow){
-      snowC.style.display = 'none';
-      sx.clearRect(0, 0, snowC.width, snowC.height);
-    } else {
-      snowC.style.display = '';
-      sx.clearRect(0, 0, snowC.width, snowC.height);
-      for(var k=0; k<flakes.length; k++){
-        var f = flakes[k];
-        f.y += f.s;
-        f.x += Math.sin(t/1600 + f.w) * 0.25;
-        if(f.y > snowC.height + 6){ f.y = -6; f.x = Math.random() * snowC.width; }
-        sx.fillStyle = '#fff';
-        sx.globalAlpha = f.a;
-        /* shadowBlur НЕ используем — это самый тяжёлый эффект */
-        sx.beginPath();
-        sx.arc(f.x, f.y, f.r, 0, 6.29);
-        sx.fill();
-      }
-      sx.globalAlpha = 1;
-    }
-    requestAnimationFrame(snowLoop);
-  };
-})();
  
 /* ===== ЗАЩИТА ВИДЕО: музыкальные патчи больше не могут его глушить ===== */
 (function(){
