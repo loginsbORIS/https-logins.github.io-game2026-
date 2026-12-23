@@ -4018,6 +4018,31 @@ blip = function(){
 
   console.log('[video shield] установлен');
 })();
+ 
+/* ===== ФИКС: day/bg музыка играет в обход блокировок ===== */
+(function(){
+  if(window.__musicBypassFix) return;
+  window.__musicBypassFix = true;
+
+  /* Чистый native play из отдельного iframe (в обход всех патчей) */
+  var fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;width:1px;height:1px;left:-9999px;top:-9999px;border:0;opacity:0;pointer-events:none';
+  document.body.appendChild(fr);
+  var nativePlay = fr.contentWindow.HTMLMediaElement.prototype.play;
+
+  var origPlay = HTMLMediaElement.prototype.play;
+
+  /* Для __v4_bg (фон месяца) и __v4_day (песня дня) — всегда nativePlay,
+     минуя все "финальные" блокировки. Всё остальное работает как раньше. */
+  HTMLMediaElement.prototype.play = function(){
+    if(this === window.__v4_bg || this === window.__v4_day){
+      return nativePlay.call(this);
+    }
+    return origPlay.apply(this, arguments);
+  };
+
+  console.log('[music bypass] установлен');
+})();
 </script>
 </body>
 </html>
