@@ -4201,6 +4201,57 @@ blip = function(){
     }
   }, 200);
 })();
+ 
+/* ===== ULTRA FIX: полностью защищаем flowersVid ===== */
+(function(){
+  if(window.__ultraVideoFix) return;
+  window.__ultraVideoFix = true;
+  console.log('[ultra fix] init');
+
+  var nativePause = HTMLMediaElement.prototype.pause;
+  var nativeLoad  = HTMLMediaElement.prototype.load;
+
+  /* 1) Блокируем pause() для flowersVid — только сам V3 может (через флаг) */
+  HTMLMediaElement.prototype.pause = function(){
+    if(this && this.id === 'flowersVid' && !window.__allowFlowersPause){
+      console.log('[ultra fix] BLOCKED pause');
+      return;
+    }
+    return nativePause.apply(this, arguments);
+  };
+
+  /* 2) Блокируем load() — некоторые музыкальные патчи сбрасывают видео через load() */
+  HTMLMediaElement.prototype.load = function(){
+    if(this && this.id === 'flowersVid' && this.src && !window.__allowFlowersPause){
+      console.log('[ultra fix] BLOCKED load');
+      return;
+    }
+    return nativeLoad.apply(this, arguments);
+  };
+
+  /* 3) Каждые 50 мс подталкиваем play, если видео на паузе */
+  setInterval(function(){
+    var v = document.getElementById('flowersVid');
+    if(!v || !v.parentNode || v.ended) return;
+    if(v.paused){
+      v.muted = true;
+      v.play().catch(function(){});
+    }
+  }, 50);
+
+  /* 4) Раз в секунду логируем состояние, чтобы понять — играет ли вообще */
+  setInterval(function(){
+    var v = document.getElementById('flowersVid');
+    if(v && v.parentNode){
+      console.log(
+        '[video state] paused=' + v.paused +
+        ' currentTime=' + v.currentTime.toFixed(2) +
+        ' readyState=' + v.readyState +
+        ' ended=' + v.ended
+      );
+    }
+  }, 1000);
+})();
 </script>
 </body>
 </html>
