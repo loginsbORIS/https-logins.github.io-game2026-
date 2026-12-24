@@ -4043,6 +4043,60 @@ blip = function(){
 
   console.log('[music bypass] установлен');
 })();
+ 
+/* ===== ПАТЧ: букет цветов перед цифрами «365 дней» ===== */
+(function(){
+  if(window.__flowersIntro) return;
+  window.__flowersIntro = true;
+
+  var overlay = null;
+
+  function showFlowers(done){
+    if(overlay) return;
+    overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9998;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .6s ease;cursor:pointer;';
+    var img = document.createElement('img');
+    img.src = 'photos/flowers.png';
+    img.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;opacity:0;transform:scale(1.03);transition:opacity 1s ease, transform 3.5s ease;';
+    overlay.appendChild(img);
+    document.body.appendChild(overlay);
+
+    img.onerror = function(){
+      console.warn('[flowers] photos/flowers.png не загрузилось');
+      cleanup();
+    };
+
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){
+        overlay.style.opacity = '1';
+        img.style.opacity = '1';
+        img.style.transform = 'scale(1)';
+      });
+    });
+
+    var skipped = false;
+    function skip(){
+      if(skipped) return;
+      skipped = true;
+      clearTimeout(timer);
+      overlay.style.opacity = '0';
+      setTimeout(cleanup, 500);
+    }
+    function cleanup(){
+      if(overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      overlay = null;
+      if(done) done();
+    }
+    overlay.addEventListener('click', skip);
+    var timer = setTimeout(skip, 3500);
+  }
+
+  var prevOpenLetter = openLetter;
+  openLetter = function(){
+    var self = this, args = arguments;
+    showFlowers(function(){ prevOpenLetter.apply(self, args); });
+  };
+})();
 </script>
 </body>
 </html>
