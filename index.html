@@ -4252,6 +4252,45 @@ blip = function(){
     }
   }, 1000);
 })();
+ 
+/* ===== ФИКС: flowersVid запускается через чистый nativePlay (в обход блокировщика) ===== */
+(function(){
+  if(window.__flowersNativeFix) return;
+  window.__flowersNativeFix = true;
+
+  var fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;width:1px;height:1px;left:-9999px;top:-9999px;border:0;opacity:0;pointer-events:none';
+  document.body.appendChild(fr);
+  var nativePlay = fr.contentWindow.HTMLMediaElement.prototype.play;
+
+  /* Перехватываем play() для flowersVid */
+  var origPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function(){
+    if(this && this.id === 'flowersVid'){
+      console.log('[flowers native] nativePlay called');
+      try{ this.muted = true; }catch(e){}
+      return nativePlay.call(this);
+    }
+    return origPlay.apply(this, arguments);
+  };
+
+  /* Подталкиваем каждые 250 мс, если видео стоит */
+  setInterval(function(){
+    var v = document.getElementById('flowersVid');
+    if(!v || !v.parentNode || v.ended) return;
+    if(v.paused && v.readyState >= 2){
+      v.muted = true;
+      try{
+        var p = nativePlay.call(v);
+        if(p && p.catch){
+          p.catch(function(err){
+            console.warn('[flowers native] retry fail:', err && err.name);
+          });
+        }
+      }catch(e){}
+    }
+  }, 250);
+})();
 </script>
 </body>
 </html>
