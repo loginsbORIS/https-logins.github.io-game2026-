@@ -4045,35 +4045,52 @@ blip = function(){
 })();
  
 
-/* ===== ПАТЧ: видео сборки букета перед цифрами (ждём окончания видео) ===== */
+/* ===== ПАТЧ V3: видео сборки букета перед цифрами (на весь экран, с логами) ===== */
 (function(){
-  if(window.__flowersVideoV2) return;
-  window.__flowersVideoV2 = true;
+  if(window.__flowersVideoV3) return;
+  window.__flowersVideoV3 = true;
+  console.log('[flowers V3] init');
 
   var overlay = null;
 
   function showFlowers(done){
     if(overlay) return;
+    console.log('[flowers V3] showFlowers called');
 
     overlay = document.createElement('div');
     overlay.style.cssText =
-      'position:fixed;inset:0;background:#000;z-index:9998;' +
+      'position:fixed;inset:0;background:#000;z-index:10000;' +
       'display:flex;align-items:center;justify-content:center;' +
-      'opacity:0;transition:opacity .4s ease;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s ease;' +
       '-webkit-tap-highlight-color:transparent;';
 
     var vid = document.createElement('video');
+    vid.id = 'flowersVid';
     vid.src = 'photos/flowers.mp4';
     vid.muted = true;
+    vid.defaultMuted = true;
     vid.playsInline = true;
+    vid.loop = false;
     vid.setAttribute('muted', '');
     vid.setAttribute('playsinline', '');
     vid.setAttribute('webkit-playsinline', '');
     vid.setAttribute('preload', 'auto');
+    vid.removeAttribute('controls');
     vid.style.cssText =
-      'max-width:100%;max-height:100%;width:auto;height:100%;' +
-      'object-fit:contain;opacity:0;transition:opacity .8s ease;';
+      'position:absolute;inset:0;width:100%;height:100%;' +
+      'object-fit:contain;background:#000;opacity:0;' +
+      'transition:opacity .8s ease;';
     overlay.appendChild(vid);
+
+    var playBtn = document.createElement('button');
+    playBtn.textContent = '▶ Включить видео';
+    playBtn.style.cssText =
+      'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);' +
+      'background:#ffd23f;color:#000;border:2px solid #000;padding:12px 20px;' +
+      'font-family:"Press Start 2P",monospace;font-size:12px;border-radius:6px;' +
+      'cursor:pointer;z-index:10;display:none;';
+    overlay.appendChild(playBtn);
+
     document.body.appendChild(overlay);
 
     var finished = false;
@@ -4092,43 +4109,67 @@ blip = function(){
     }
 
     vid.onerror = function(){
-      console.warn('[flowers] видео не загрузилось — пропускаю');
+      console.warn('[flowers V3] video error code:', vid.error && vid.error.code);
       finish();
     };
-
+    vid.onloadedmetadata = function(){
+      console.log('[flowers V3] loadedmetadata, duration:', vid.duration);
+      if(timer) clearTimeout(timer);
+      timer = setTimeout(finish, (vid.duration + 2) * 1000);
+    };
+    vid.oncanplay = function(){
+      console.log('[flowers V3] canplay');
+    };
+    vid.onplaying = function(){
+      console.log('[flowers V3] playing! currentTime=' + vid.currentTime);
+    };
     vid.onended = function(){
-      /* видео закончилось (10с сборка + 5с держится готовый букет) */
+      console.log('[flowers V3] ended');
       setTimeout(finish, 400);
     };
 
-    /* Браузер не всегда даёт onended при автозапуске — дублируем таймером по длительности */
-    vid.onloadedmetadata = function(){
-      var dur = vid.duration || 15;
-      if(timer) clearTimeout(timer);
-      timer = setTimeout(finish, (dur + 1.5) * 1000);
-    };
+    playBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      playBtn.style.display = 'none';
+      vid.play().catch(function(err){
+        console.warn('[flowers V3] retry play failed:', err && err.name);
+      });
+    });
 
     requestAnimationFrame(function(){
       requestAnimationFrame(function(){
         overlay.style.opacity = '1';
         vid.style.opacity = '1';
-        vid.play().catch(function(err){
-          console.warn('[flowers] play failed:', err && err.name);
-          /* если автозапуск заблокирован — покажем 3 сек и всё равно продолжим */
-          setTimeout(finish, 3000);
-        });
+        console.log('[flowers V3] trying play()');
+        var p = vid.play();
+        if(p && p.then){
+          p.then(function(){
+            console.log('[flowers V3] play() resolved');
+          }).catch(function(err){
+            console.warn('[flowers V3] play() rejected:', err && err.name);
+            if(err && err.name === 'NotAllowedError'){
+              playBtn.style.display = 'block';
+            } else {
+              /* при прочих ошибках — не висим, пропускаем */
+              setTimeout(finish, 1500);
+            }
+          });
+        }
       });
     });
 
-    /* тап по экрану — пропустить видео */
     overlay.addEventListener('click', finish);
 
-    /* страховка: даже если метаданные не подгрузились — не висим дольше 25 сек */
-    timer = setTimeout(finish, 25000);
+    /* очень щедрая страховка — 60 сек */
+    timer = setTimeout(function(){
+      console.warn('[flowers V3] 60s timeout');
+      finish();
+    }, 60000);
   }
 
   var prevOpenLetter = openLetter;
   openLetter = function(){
+    console.log('[flowers V3] openLetter intercepted');
     var self = this, args = arguments;
     showFlowers(function(){ prevOpenLetter.apply(self, args); });
   };
