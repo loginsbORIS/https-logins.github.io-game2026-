@@ -4174,6 +4174,33 @@ blip = function(){
     showFlowers(function(){ prevOpenLetter.apply(self, args); });
   };
 })();
+ 
+/* ===== ФИКС: защита flowersVid от паузы музыкальными патчами ===== */
+(function(){
+  if(window.__flowersPauseShield) return;
+  window.__flowersPauseShield = true;
+
+  var origPause = HTMLMediaElement.prototype.pause;
+  HTMLMediaElement.prototype.pause = function(){
+    if(this && this.id === 'flowersVid'){
+      /* Разрешаем паузу только если её вызвал сам наш V3 (finish) */
+      if(!window.__allowFlowersPause){
+        console.log('[flowers shield] blocked pause on flowersVid');
+        return;
+      }
+    }
+    return origPause.apply(this, arguments);
+  };
+
+  /* На всякий случай каждые 200 мс подталкиваем play, если вдруг paused */
+  setInterval(function(){
+    var v = document.getElementById('flowersVid');
+    if(v && v.paused && !v.ended && v.readyState >= 2 && !window.__allowFlowersPause){
+      v.muted = true;
+      v.play().catch(function(){});
+    }
+  }, 200);
+})();
 </script>
 </body>
 </html>
