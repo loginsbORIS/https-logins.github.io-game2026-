@@ -3872,107 +3872,46 @@ blip = function(){
   function next(){ if(idx < media.length - 1){ idx++; showCurrent(); } }
   function prev(){ if(idx > 0){ idx--; showCurrent(); } }
 
-  async function loadDayMedia(m, d){
+    async function loadDayMedia(m, d){
     var key = m + '_' + d;
     if(cache[key]){
       media = cache[key]; idx = 0;
-      img.style.display = 'block'; img.src = media[0].src;
+      if(media.length) showCurrent();
       updateArrows();
       return;
     }
-    clearAll();
-    var firstSrc = 'photos/' + m + '_' + d + '_1.jpg';
-    img.style.display = 'block';
-    img.src = firstSrc;
-    media = [{type:'img', src:firstSrc}];
-    idx = 0;
-    updateArrows();
 
+    clearAll();
+    img.style.display = 'none';
+    vid.style.display = 'none';
+
+    /* Проверяем фото 1..20 и видео .mp4 + _1.._8 .mp4 */
     var tasks = [];
-    for(var i = 2; i <= 20; i++){
+    for(var i = 1; i <= 20; i++){
       (function(n){
         tasks.push(preloadImage('photos/' + m + '_' + d + '_' + n + '.jpg'));
       })(i);
     }
     tasks.push(probeVideo('photos/' + m + '_' + d + '.mp4'));
-    tasks.push(probeVideo('photos/' + m + '_' + d + '_1.mp4'));
-    tasks.push(probeVideo('photos/' + m + '_' + d + '_2.mp4'));
+    for(var vn = 1; vn <= 8; vn++){
+      (function(vn){
+        tasks.push(probeVideo('photos/' + m + '_' + d + '_' + vn + '.mp4'));
+      })(vn);
+    }
 
     var results = await Promise.all(tasks);
+    media = [];
     results.forEach(function(r){ if(r) media.push(r); });
 
     cache[key] = media;
     console.log('[gallery v8] ' + key + ' →', media.map(function(x){ return x.type + ':' + x.src; }));
+
+    if(media.length){
+      idx = 0;
+      showCurrent();
+    }
     updateArrows();
   }
-
-  arrL.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); prev(); });
-  arrR.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); next(); });
-
-  var sx = 0, sy = 0, stTime = 0, tracking = false;
-  poltop.addEventListener('touchstart', function(e){
-    if(e.touches.length !== 1) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; stTime = Date.now(); tracking = true;
-  }, {passive:true});
-  poltop.addEventListener('touchend', function(e){
-    if(!tracking) return; tracking = false;
-    if(!e.changedTouches || e.changedTouches.length !== 1) return;
-    var dx = e.changedTouches[0].clientX - sx;
-    var dy = e.changedTouches[0].clientY - sy;
-    var dt = Date.now() - stTime;
-    if(dt > 700) return;
-    if(Math.abs(dx) < 40) return;
-    if(Math.abs(dy) > 90) return;
-    if(dx < 0) next(); else prev();
-  }, {passive:true});
-
-  poltop.addEventListener('click', function(e){
-    if(!media.length) return;
-    if(e.target === vid || e.target === img || e.target === arrL || e.target === arrR || e.target === playBtn) return;
-    var r = poltop.getBoundingClientRect();
-    var x = e.clientX - r.left;
-    if(x < r.width * 0.25) prev();
-    else if(x > r.width * 0.75) next();
-  });
-
-  openMem = function(day){
-    curD = day.d;
-    photoN = 1;
-    show('mem');
-    var wd = DOW[new Date(Y, curM-1, day.d).getDay()];
-    $('noteDate').textContent = day.d + ' ' + GEN[curM-1] + ', ' + wd;
-    $('noteTxt').textContent = day.t;
-    $('memCnt').textContent = 'глава ' + curM;
-
-    if(!S.done[curM + '-' + day.d]){
-      S.done[curM + '-' + day.d] = 1;
-      save();
-      var M = CFG.months[curM-1];
-      if(M.days.every(function(d){ return S.done[curM + '-' + d.d]; }) && S.un === curM && curM < 12){
-        S.un = curM + 1; save(); confetti(); toast(MN[curM-1] + ' пройден! 💛');
-      } else if(curM === 12 && M.days.every(function(d){ return S.done['12-' + d.d]; }) && S.un === 12){
-        S.un = 13; save(); confetti(); toast('декабрь пройден! Финальная дверь ждёт — жми «ДАЛЬШЕ ▸» 💛');
-      }
-      updNodes(); updProg();
-    }
-
-    setTimeout(function(){ loadDayMedia(curM, day.d); }, 20);
-  };
-
-  loadPhoto = function(){};
-
-  ['openCal','openDoor','startGame','openLetter'].forEach(function(fn){
-    if(typeof window[fn] === 'function'){
-      var orig = window[fn];
-      window[fn] = function(){
-        try{ vid.pause(); }catch(e){}
-        return orig.apply(this, arguments);
-      };
-    }
-  });
-
-  console.log('[gallery v8] готово');
-})();
  
 /* ===== ПАТЧ: снег не мешает видео в воспоминаниях ===== */
 (function(){
