@@ -424,8 +424,17 @@ function mapLoop(t){if(!$('map').classList.contains('on')){requestAnimationFrame
 function buildNodes(){const box=$('nodes');box.innerHTML='';
  const mk=(i,x,y,fin)=>{const b=document.createElement('button');b.className='node px'+(fin?' fin':'');b.style.left=x*100+'%';b.style.top=y*100+'%';
   if(fin){b.innerHTML='<div class="ph" style="background:#fff8dc;font-size:22px">✉</div><div class="lab">ФИНАЛ</div>';}
-  else{const mm=i+1,d=CFG.months[i].days[0].d;
-   b.innerHTML='<div class="lab">'+MN[i]+'</div><div class="ph"><img src="photos/'+(i+1)+'_'+d+'_1.jpg" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'❤\'"><\/div>';}
+  else{
+   // Берём день первого воспоминания, а если месяц пустой — подставляем 1 (иначе падало на 8–12 месяце)
+   const d=(CFG.months[i].days[0]&&CFG.months[i].days[0].d)||1;
+   // Превью-картинку грузим ТОЛЬКО у января и текущего открытого месяца.
+   // У всех остальных — сердечко. Это убирает 10 из 12 тяжёлых фото с карты.
+   if(i===0||i+1===S.un){
+    b.innerHTML='<div class="lab">'+MN[i]+'</div><div class="ph"><img loading="lazy" decoding="async" src="photos/'+(i+1)+'_'+d+'_1.jpg" onerror="this.parentNode.innerHTML=\'❤\'"><\/div>';
+   }else{
+    b.innerHTML='<div class="lab">'+MN[i]+'</div><div class="ph" style="background:#fdf3cf;color:#d43b2f;font-size:24px;display:flex;align-items:center;justify-content:center">❤</div>';
+   }
+  }
   b.onclick=()=>{blip();
    if(fin){if(S.un>12){openFinalDoor();}else toast('Финал откроется после декабря 💌');return;}
    const all=(i+1===S.un)?CFG.months[i].days.every(d=>S.done[(i+1)+'-'+d.d]):false;if(i+1<S.un||(i+1===S.un&&all)){curM=i+1;openCal();}else if(i+1===S.un){curM=i+1;openDoor(i+1);}else toast('Сначала пройди предыдущий месяц 💌');};
@@ -477,16 +486,29 @@ function openMem(day){curD=day.d;photoN=1;show('mem');
   else if(curM===12&&M.days.every(d=>S.done['12-'+d.d])&&S.un===12){S.un=13;save();confetti();toast('декабрь пройден! Финальная дверь ждёт — жми «ДАЛЬШЕ ▸» 💛');}
   updNodes();updProg();}}
 function loadPhoto(n){photoN=n;const img=$('phImg'),h=$('phHeart'),hint=$('phHint'),mb=$('moreBar');
- img.style.display='';h.classList.add('hidden');hint.classList.add('hidden');
- img.onerror=()=>{if(n>1){loadPhoto(1);return;}img.style.display='none';h.classList.remove('hidden');
-  hint.textContent='ждёт фото: photos/'+curM+'_'+curD+'_1.jpg';hint.classList.remove('hidden');};
- img.src='photos/'+curM+'_'+curD+'_'+n+'.jpg';
- if(n>1){mb.textContent='ещё фото — листай ▸';mb.classList.remove('hidden');}else mb.classList.add('hidden');
+ img.style.display='';h.classList.add('hidden');mb.classList.add('hidden');
  $('arrL').classList.toggle('hidden',n<=1);
- $('arrR').classList.toggle('hidden',n<1);}
-$('arrL').onclick=()=>{blip();loadPhoto(photoN-1);};
-$('arrR').onclick=()=>{blip();loadPhoto(photoN+1);};
+ $('arrR').classList.add('hidden'); // покажем только если реально есть следующее фото
 
+ // индикатор загрузки
+ hint.textContent='загрузка…';hint.classList.remove('hidden');
+
+ img.onload=()=>{
+  hint.classList.add('hidden');
+  // после первого фото в фоне проверяем, есть ли второе
+  if(n===1){
+   const probe=new Image();
+   probe.onload=()=>{ $('arrR').classList.remove('hidden'); mb.textContent='ещё фото — листай ▸'; mb.classList.remove('hidden'); };
+   probe.src='photos/'+curM+'_'+curD+'_2.jpg';
+  }
+ };
+ img.onerror=()=>{
+  if(n>1){loadPhoto(1);return;}
+  img.style.display='none';h.classList.remove('hidden');
+  hint.textContent='ждёт фото: photos/'+curM+'_'+curD+'_1.jpg';hint.classList.remove('hidden');
+ };
+ img.decoding='async';
+ img.src='photos/'+curM+'_'+curD+'_'+n+'.jpg';}
 /* ---------- письмо ---------- */
 function openLetter(){show('letter');
  $('lHead').textContent=CFG.letter.head+' '+CFG.letter.sub;
