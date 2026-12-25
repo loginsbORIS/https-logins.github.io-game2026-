@@ -4080,10 +4080,12 @@ blip = function(){
   console.log('[gallery v8] готово');
 })();
  
-/* ===== ПАТЧ V4: видео сборки букета → сразу письмо (без двери и цифр) ===== */
+
+/* ===== ПАТЧ V5: цветы → письмо. Дверь не просвечивает. ===== */
 (function(){
-  if(window.__flowersVideoV4) return;
-  window.__flowersVideoV4 = true;
+  if(window.__flowersVideoV5) return;
+  window.__flowersVideoV5 = true;
+  console.log('[flowers V5] init');
 
   var overlay = null;
   var nativePlay = null;
@@ -4094,22 +4096,31 @@ blip = function(){
     nativePlay = fr.contentWindow.HTMLMediaElement.prototype.play;
   }catch(e){}
 
-  function playLetterMusic(){
-    if(window.__letterMusicStarted) return;
-    window.__letterMusicStarted = true;
-    var audio = new Audio('photos/letter.mp3');
-    audio.loop = true;
-    audio.muted = true;
-    audio.volume = 0.25;
-    window.__letterAudio = audio;
-    if(nativePlay){
-      try{ nativePlay.call(audio); }catch(e){ audio.play().catch(function(){}); }
-    } else {
-      audio.play().catch(function(){});
-    }
+  /* Если letter .on и door .on одновременно — дверь немедленно убираем */
+  var letterEl = document.getElementById('letter');
+  var doorEl = document.getElementById('door');
+  if(letterEl && doorEl){
+    var obs = new MutationObserver(function(){
+      if(letterEl.classList.contains('on') && doorEl.classList.contains('on')){
+        console.log('[flowers V5] force-hide door');
+        doorEl.classList.remove('on');
+      }
+    });
+    obs.observe(letterEl, {attributes: true, attributeFilter: ['class']});
   }
 
-  function stopBackgroundMusic(){
+  function playLetterMusic(){
+    if(window.__letterAudioV5) return;
+    var a = new Audio('photos/letter.mp3');
+    a.loop = true;
+    a.muted = true;
+    a.volume = 0.25;
+    window.__letterAudioV5 = a;
+    if(nativePlay){ try{ nativePlay.call(a); }catch(e){ a.play().catch(function(){}); } }
+    else { a.play().catch(function(){}); }
+  }
+
+  function stopBg(){
     ['__v4_bg','__v4_day'].forEach(function(k){
       var a = window[k];
       if(a && typeof a.pause === 'function'){
@@ -4119,25 +4130,23 @@ blip = function(){
   }
 
   function showLetterScreen(){
+    console.log('[flowers V5] showLetterScreen');
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); });
     document.getElementById('lHead').textContent = CFG.letter.head + ' ' + CFG.letter.sub;
     document.getElementById('lText').textContent = CFG.letter.text;
     document.getElementById('lSig').textContent = CFG.letter.sig;
-    document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); });
     document.getElementById('letter').classList.add('on');
     if(typeof confetti === 'function') confetti();
-    stopBackgroundMusic();
+    stopBg();
     playLetterMusic();
     window.__flowersShown = true;
   }
 
-  function showFlowers(done){
+  function showFlowers(){
     if(overlay) return;
+    console.log('[flowers V5] showFlowers');
     overlay = document.createElement('div');
-    overlay.style.cssText =
-      'position:fixed;inset:0;background:#000;z-index:10000;' +
-      'display:flex;align-items:center;justify-content:center;' +
-      'opacity:0;transition:opacity .4s ease;' +
-      '-webkit-tap-highlight-color:transparent;';
+    overlay.style.cssText = 'position:fixed;inset:0;background:#000;z-index:10000;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .4s ease;cursor:pointer;';
 
     var vid = document.createElement('video');
     vid.id = 'flowersVid';
@@ -4145,15 +4154,12 @@ blip = function(){
     vid.muted = true;
     vid.defaultMuted = true;
     vid.playsInline = true;
-    vid.setAttribute('muted', '');
-    vid.setAttribute('playsinline', '');
-    vid.setAttribute('webkit-playsinline', '');
-    vid.setAttribute('preload', 'auto');
+    vid.setAttribute('muted','');
+    vid.setAttribute('playsinline','');
+    vid.setAttribute('webkit-playsinline','');
+    vid.setAttribute('preload','auto');
     vid.removeAttribute('controls');
-    vid.style.cssText =
-      'position:absolute;inset:0;width:100%;height:100%;' +
-      'object-fit:contain;background:#000;opacity:0;' +
-      'transition:opacity .8s ease;';
+    vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity .8s ease;';
     overlay.appendChild(vid);
     document.body.appendChild(overlay);
 
@@ -4164,30 +4170,30 @@ blip = function(){
       if(finished) return;
       finished = true;
       if(timer) clearTimeout(timer);
+      console.log('[flowers V5] finish: show letter FIRST');
+      /* Показываем письмо ДО фейда — под оверлеем, чтобы дверь не просвечивала */
+      showLetterScreen();
       overlay.style.opacity = '0';
+      vid.style.opacity = '0';
       setTimeout(function(){
         if(overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         overlay = null;
-        if(done) done();
       }, 450);
     }
 
-    vid.onerror = function(){ finish(); };
+    vid.onerror = function(){ console.log('[flowers V5] video error'); finish(); };
     vid.onloadedmetadata = function(){
       if(timer) clearTimeout(timer);
       timer = setTimeout(finish, (vid.duration + 2) * 1000);
     };
-    vid.onended = function(){ setTimeout(finish, 400); };
+    vid.onended = function(){ console.log('[flowers V5] video ended'); setTimeout(finish, 400); };
 
     requestAnimationFrame(function(){
       requestAnimationFrame(function(){
         overlay.style.opacity = '1';
         vid.style.opacity = '1';
-        if(nativePlay){
-          try{ nativePlay.call(vid); }catch(e){ vid.play().catch(function(){}); }
-        } else {
-          vid.play().catch(function(){});
-        }
+        if(nativePlay){ try{ nativePlay.call(vid); }catch(e){ vid.play().catch(function(){}); } }
+        else { vid.play().catch(function(){}); }
       });
     });
 
@@ -4195,18 +4201,15 @@ blip = function(){
     timer = setTimeout(finish, 30000);
   }
 
-  /* Перехватываем openLetter — цветы → сразу письмо */
-  var prevOpenLetter = openLetter;
   openLetter = function(){
-    showFlowers(function(){
-      showLetterScreen();
-    });
+    console.log('[flowers V5] openLetter intercepted');
+    showFlowers();
   };
 
-  /* Перехватываем openFinalDoor — если цветы уже были, сразу письмо */
   var origOpenFinalDoor = openFinalDoor;
   openFinalDoor = function(){
     if(window.__flowersShown){
+      console.log('[flowers V5] openFinalDoor → letter');
       showLetterScreen();
       return;
     }
