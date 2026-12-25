@@ -3941,8 +3941,7 @@ blip = function(){
 
   function next(){ if(idx < media.length - 1){ idx++; showCurrent(); } }
   function prev(){ if(idx > 0){ idx--; showCurrent(); } }
-
-  async function loadDayMedia(m, d){
+   async function loadDayMedia(m, d){
     var key = m + '_' + d;
     if(cache[key]){
       media = cache[key]; idx = 0;
@@ -3955,33 +3954,59 @@ blip = function(){
     img.style.display = 'none';
     vid.style.display = 'none';
 
-    var tasks = [];
+    /* 1) Фото 1..20 — параллельно; первое загрузившееся показываем сразу */
+    var photoPromises = [];
+    var firstShown = false;
     for(var i = 1; i <= 20; i++){
       (function(n){
-        tasks.push(preloadImage('photos/' + m + '_' + d + '_' + n + '.jpg'));
+        var p = preloadImage('photos/' + m + '_' + d + '_' + n + '.jpg');
+        p.then(function(r){
+          if(r && !firstShown){
+            firstShown = true;
+            media = [r];
+            idx = 0;
+            showCurrent();
+            updateArrows();
+          }
+        });
+        photoPromises.push(p);
       })(i);
     }
-    tasks.push(probeVideo('photos/' + m + '_' + d + '.mp4'));
+
+    /* 2) Видео — в фоне */
+    var videoPromises = [
+      probeVideo('photos/' + m + '_' + d + '.mp4')
+    ];
     for(var vn = 1; vn <= 8; vn++){
       (function(vn){
-        tasks.push(probeVideo('photos/' + m + '_' + d + '_' + vn + '.mp4'));
+        videoPromises.push(probeVideo('photos/' + m + '_' + d + '_' + vn + '.mp4'));
       })(vn);
     }
 
-    var results = await Promise.all(tasks);
-    media = [];
-    results.forEach(function(r){ if(r) media.push(r); });
+    /* 3) Ждём всё, потом пересобираем медиа-список */
+    var photoResults = await Promise.all(photoPromises);
+    var videoResults = await Promise.all(videoPromises);
 
+    var newMedia = [];
+    photoResults.forEach(function(r){ if(r) newMedia.push(r); });
+    videoResults.forEach(function(r){ if(r) newMedia.push(r); });
+
+    var wasShown = firstShown;
+    media = newMedia;
     cache[key] = media;
+
     console.log('[gallery v8] ' + key + ' →', media.map(function(x){ return x.type + ':' + x.src; }));
 
-    if(media.length){
-      idx = 0;
-      showCurrent();
+    if(media.length > 0){
+      if(wasShown){
+        idx = Math.min(idx, media.length - 1);
+      } else {
+        idx = 0;
+        showCurrent();
+      }
     }
     updateArrows();
   }
-
   /* 5) Стрелки */
   arrL.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); prev(); });
   arrR.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); next(); });
