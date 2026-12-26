@@ -4245,6 +4245,298 @@ blip = function(){
     return origOpenFinalDoor.apply(this, arguments);
   };
 })();
+ /* ===== ЕДИНЫЙ ПАТЧ: цветы → цифры с пиксельным сердцем → письмо ===== */
+(function(){
+  if(window.__finaleOrderFix) return;
+  window.__finaleOrderFix = true;
+
+  var letterEl = document.getElementById('letter');
+  if(!letterEl){ console.warn('[finale fix] нет #letter'); return; }
+
+  var inFlow = false;
+  var intercepted = false;
+
+  /* Оборачиваем openLetter (сейчас это V5 → показывает цветы) */
+  var prevOpenLetter = openLetter;
+  openLetter = function(){
+    inFlow = true;
+    return prevOpenLetter.apply(this, arguments);
+  };
+
+  /* Стиль для пульса пиксельного сердца */
+  var hbStyle = document.createElement('style');
+  hbStyle.textContent =
+    '@keyframes fixPxHeartbeat{' +
+    '0%,100%{transform:scale(1)}' +
+    '14%{transform:scale(1.22)}' +
+    '28%{transform:scale(1)}' +
+    '42%{transform:scale(1.22)}' +
+    '70%{transform:scale(1)}' +
+    '}';
+  document.head.appendChild(hbStyle);
+
+  function fmt(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+
+  function runCountdown(onDone){
+    var TOTAL_DAYS = 365;
+    var TOTAL_HOURS = TOTAL_DAYS * 24;
+    var TOTAL_MIN = TOTAL_HOURS * 60;
+    var TOTAL_SEC = TOTAL_MIN * 60;
+
+    var steps = [
+      { v: fmt(TOTAL_SEC),   l: 'СЕКУНД' },
+      { v: fmt(TOTAL_MIN),   l: 'МИНУТ' },
+      { v: fmt(TOTAL_HOURS), l: 'ЧАСОВ' },
+      { v: fmt(TOTAL_DAYS),  l: 'ДНЕЙ' },
+      { v: '12',             l: 'МЕСЯЦЕВ' }
+    ];
+
+    var ov = document.createElement('div');
+    ov.id = 'finaleOverlayV5'; /* тот же ID, что ждут музыкальные патчи */
+    ov.style.cssText =
+      'position:fixed;inset:0;background:#000;z-index:9999;' +
+      'display:flex;align-items:center;justify-content:center;flex-direction:column;' +
+      'font-family:"Press Start 2P",monospace;opacity:0;transition:opacity .4s ease;' +
+      'touch-action:none;-webkit-user-select:none;user-select:none;' +
+      '-webkit-tap-highlight-color:transparent;';
+    document.body.appendChild(ov);
+
+    var box = document.createElement('div');
+    box.style.cssText = 'text-align:center;color:#fff;padding:20px;max-width:92vw;';
+    ov.appendChild(box);
+
+    var hint = document.createElement('div');
+    hint.textContent = 'держи, чтобы пропустить';
+    hint.style.cssText =
+      'position:absolute;bottom:9vh;left:0;right:0;text-align:center;' +
+      'color:#888;font-size:9px;letter-spacing:2px;opacity:0;' +
+      'transition:opacity .25s ease;pointer-events:none;' +
+      'font-family:"Press Start 2P",monospace;';
+    ov.appendChild(hint);
+
+    var hintBar = document.createElement('div');
+    hintBar.style.cssText =
+      'position:absolute;bottom:calc(9vh - 16px);left:50%;' +
+      'transform:translateX(-50%);width:86px;height:3px;' +
+      'background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;';
+    var hintFill = document.createElement('div');
+    hintFill.style.cssText =
+      'width:0%;height:100%;background:#ffd23f;' +
+      'box-shadow:0 0 6px rgba(255,210,63,.7);';
+    hintBar.appendChild(hintFill);
+    ov.appendChild(hintBar);
+
+    var timers = [];
+    var idx = 0;
+    var skipped = false;
+
+    var HOLD_MS = 1000;
+    var pressTimer = null;
+    var pressRAF = null;
+    var pressStart = 0;
+
+    function clearAll(){
+      for(var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
+      timers = [];
+      if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
+      if(pressRAF){ cancelAnimationFrame(pressRAF); pressRAF = null; }
+    }
+
+    function finishCountdown(){
+      if(skipped) return;
+      clearAll();
+      hint.style.opacity = '0';
+      hintFill.style.width = '0%';
+      ov.style.opacity = '0';
+      setTimeout(function(){
+        if(ov.parentNode) ov.parentNode.removeChild(ov);
+        onDone();
+      }, 500);
+    }
+
+    function skip(){
+      if(skipped) return;
+      skipped = true;
+      clearAll();
+      ov.style.opacity = '0';
+      setTimeout(function(){
+        if(ov.parentNode) ov.parentNode.removeChild(ov);
+        onDone();
+      }, 400);
+    }
+
+    function showStep(){
+      if(skipped) return;
+      if(idx >= steps.length){ showTogether(); return; }
+
+      var s = steps[idx++];
+      box.innerHTML = '';
+
+      var num = document.createElement('div');
+      num.textContent = s.v;
+      num.style.cssText =
+        'font-size:clamp(18px,7vw,54px);color:#ffd23f;' +
+        'text-shadow:0 0 30px rgba(255,210,63,.85),0 0 70px rgba(255,210,63,.45);' +
+        'opacity:0;transform:scale(.4);' +
+        'transition:all .5s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;';
+      box.appendChild(num);
+
+      var lab = document.createElement('div');
+      lab.textContent = s.l;
+      lab.style.cssText =
+        'font-size:clamp(10px,3vw,16px);color:#fff;margin-top:18px;' +
+        'letter-spacing:4px;opacity:0;transform:translateY(20px);' +
+        'transition:all .5s ease .15s;';
+      box.appendChild(lab);
+
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){
+        num.style.opacity = '1';
+        num.style.transform = 'scale(1)';
+        lab.style.opacity = '1';
+        lab.style.transform = 'translateY(0)';
+      });});
+
+      if(typeof blip === 'function') timers.push(setTimeout(function(){ try{ blip(); }catch(e){} }, 200));
+
+      timers.push(setTimeout(function(){
+        num.style.opacity = '0';
+        num.style.transform = 'scale(1.4)';
+        lab.style.opacity = '0';
+        timers.push(setTimeout(showStep, 400));
+      }, 1500));
+    }
+
+    function showTogether(){
+      if(skipped) return;
+      box.innerHTML = '';
+
+      var word = document.createElement('div');
+      word.textContent = 'ВМЕСТЕ';
+      word.style.cssText =
+        'font-size:clamp(32px,12vw,72px);color:#ff4d5e;' +
+        'text-shadow:0 0 40px rgba(255,77,94,.9),0 0 80px rgba(255,77,94,.5);' +
+        'opacity:0;transform:scale(.3);' +
+        'transition:all .8s cubic-bezier(.34,1.56,.64,1);';
+      box.appendChild(word);
+
+      var sub = document.createElement('div');
+      sub.innerHTML =
+        '<svg viewBox="0 0 7 6" shape-rendering="crispEdges" ' +
+        'style="width:clamp(44px,15vw,88px);height:clamp(38px,13vw,76px);' +
+        'display:block;margin:22px auto 0;' +
+        'filter:drop-shadow(0 4px 0 #7a1522) drop-shadow(0 0 22px rgba(255,45,77,.95));' +
+        'opacity:0;transform:scale(0);' +
+        'transition:opacity .6s ease .4s, transform .6s cubic-bezier(.34,1.56,.64,1) .4s;">' +
+        '<g fill="#ff2d4d">' +
+          '<rect x="1" y="0" width="2" height="1"/>' +
+          '<rect x="4" y="0" width="2" height="1"/>' +
+          '<rect x="0" y="1" width="7" height="2"/>' +
+          '<rect x="1" y="3" width="5" height="1"/>' +
+          '<rect x="2" y="4" width="3" height="1"/>' +
+          '<rect x="3" y="5" width="1" height="1"/>' +
+        '</g>' +
+        '<g fill="#ff8ba0">' +
+          '<rect x="1" y="1" width="1" height="1"/>' +
+          '<rect x="2" y="1" width="1" height="1"/>' +
+        '</g>' +
+        '<g fill="#b3123a">' +
+          '<rect x="3" y="4" width="1" height="1"/>' +
+          '<rect x="3" y="5" width="1" height="1"/>' +
+        '</g>' +
+        '</svg>';
+      box.appendChild(sub);
+
+      var svg = sub.querySelector('svg');
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){
+        word.style.opacity = '1';
+        word.style.transform = 'scale(1)';
+        if(svg){
+          svg.style.opacity = '1';
+          svg.style.transform = 'scale(1)';
+          setTimeout(function(){
+            svg.style.animation = 'fixPxHeartbeat 1.1s ease-in-out infinite';
+          }, 1100);
+        }
+      });});
+
+      if(typeof blip === 'function') timers.push(setTimeout(function(){ try{ blip(); }catch(e){} }, 300));
+      if(typeof confetti === 'function') timers.push(setTimeout(function(){ try{ confetti(); }catch(e){} }, 400));
+
+      timers.push(setTimeout(finishCountdown, 2800));
+    }
+
+    function clearPress(){
+      if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
+      if(pressRAF){ cancelAnimationFrame(pressRAF); pressRAF = null; }
+      hint.style.opacity = '0';
+      hintFill.style.width = '0%';
+    }
+
+    function pressLoop(){
+      if(!pressTimer) return;
+      var p = Math.min(1, (performance.now() - pressStart) / HOLD_MS);
+      hintFill.style.width = (p * 100) + '%';
+      if(p < 1) pressRAF = requestAnimationFrame(pressLoop);
+    }
+
+    ov.addEventListener('pointerdown', function(e){
+      if(skipped) return;
+      if(e && e.cancelable) e.preventDefault();
+      pressStart = performance.now();
+      hint.style.opacity = '0.85';
+      hintFill.style.width = '0%';
+      if(pressTimer) clearTimeout(pressTimer);
+      pressTimer = setTimeout(function(){
+        pressTimer = null;
+        try{ if(navigator.vibrate) navigator.vibrate(25); }catch(err){}
+        clearPress();
+        skip();
+      }, HOLD_MS);
+      if(pressRAF) cancelAnimationFrame(pressRAF);
+      pressRAF = requestAnimationFrame(pressLoop);
+    });
+    ov.addEventListener('pointerup', clearPress);
+    ov.addEventListener('pointercancel', clearPress);
+    ov.addEventListener('pointerleave', clearPress);
+    ov.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+    requestAnimationFrame(function(){
+      ov.offsetHeight;
+      ov.style.opacity = '1';
+      requestAnimationFrame(showStep);
+    });
+  }
+
+  /* Ловим момент, когда V5 пытается показать письмо */
+  var obs = new MutationObserver(function(){
+    if(letterEl.classList.contains('on') && inFlow && !intercepted){
+      intercepted = true;
+      inFlow = false;
+      letterEl.classList.remove('on');
+
+      setTimeout(function(){
+        runCountdown(function(){
+          document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); });
+          var head = document.getElementById('lHead');
+          var txt  = document.getElementById('lText');
+          var sig  = document.getElementById('lSig');
+          if(head) head.textContent = CFG.letter.head + ' ' + CFG.letter.sub;
+          if(txt)  txt.textContent = CFG.letter.text;
+          if(sig)  sig.textContent = CFG.letter.sig;
+          letterEl.classList.add('on');
+          /* Пробуем вернуть музыку письма, если её кто-то успел потушить */
+          if(window.__letterAudioV5){
+            try{ window.__letterAudioV5.play().catch(function(){}); }catch(e){}
+          }
+          intercepted = false; /* чтобы при повторном прохождении всё сработало заново */
+        });
+      }, 500);
+    }
+  });
+  obs.observe(letterEl, { attributes: true, attributeFilter: ['class'] });
+
+  console.log('[finale order fix] установлен');
+})();
 </script>
 </body>
 </html>
