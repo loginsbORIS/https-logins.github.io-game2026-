@@ -4542,6 +4542,79 @@ blip = function(){
 
   console.log('[finale order fix] установлен');
 })();
+ /* ========== ПАТЧ: порядок «игра → декабрь → финал» ========== */
+(function patchFinalOrder(){
+
+  // 1) Конец мини-игры: считаем месяц пройденным, пустые месяцы — сразу дальше
+  gEnd = function(){
+    if(!G || G.over) return;
+    G.over = true; confetti(); blip();
+    S.door = S.door || {}; S.door[doorM] = 1;
+    const MM = CFG.months[doorM - 1];
+
+    if(MM.days.length === 0){
+      if(doorM < 12){ if(S.un <= doorM) S.un = doorM + 1; }
+      else         { if(S.un < 13)    S.un = 13; }
+      save(); updNodes(); updProg();
+      if(doorM < 12) openDoor(doorM + 1);   // октябрь→ноябрь, ноябрь→декабрь
+      else           openFinalDoor();        // декабрь→финал
+      return;
+    }
+
+    save(); updNodes(); updProg();
+    openDoor(doorM, false);
+  };
+
+  // 2) Клики по узлам на карте
+  buildNodes = function(){
+    const box = $('nodes'); box.innerHTML = '';
+    const mk = (i, x, y, fin) => {
+      const b = document.createElement('button');
+      b.className = 'node px' + (fin ? ' fin' : '');
+      b.style.left = x * 100 + '%';
+      b.style.top  = y * 100 + '%';
+
+      if(fin){
+        b.innerHTML = '<div class="ph" style="background:#fff8dc;font-size:22px">✉</div><div class="lab">ФИНАЛ</div>';
+      } else {
+        const d = (CFG.months[i].days[0] && CFG.months[i].days[0].d) || 1;
+        if(i === 0 || i + 1 === S.un){
+          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph"><img loading="lazy" decoding="async" src="photos/' + (i+1) + '_' + d + '_1.jpg" onerror="this.parentNode.innerHTML=\'❤\'"></div>';
+        } else {
+          b.innerHTML = '<div class="lab">' + MN[i] + '</div><div class="ph" style="background:#fdf3cf;color:#d43b2f;font-size:24px;display:flex;align-items:center;justify-content:center">❤</div>';
+        }
+      }
+
+      b.onclick = () => {
+        blip();
+        if(fin){ if(S.un > 12){ openFinalDoor(); } else { toast('Финал откроется после декабря 💌'); } return; }
+        if(i + 1 > S.un){ toast('Сначала пройди предыдущий месяц 💌'); return; }
+        curM = i + 1;
+        if(i + 1 < S.un){ openCal(); return; }                 // уже пройден
+        if(!S.door || !S.door[i + 1]){ openDoor(i + 1); return; } // сначала игра
+        openCal();                                              // игра пройдена — календарь
+      };
+
+      if(!fin && i + 1 > S.un) b.classList.add('lock');
+      box.appendChild(b);
+    };
+    for(let i = 0; i < 12; i++) mk(i, NP[i].x, NP[i].y, false);
+    mk(12, FINAL.fx, FINAL.fy, true);
+  };
+
+  // 3) Кнопка «ДАЛЬШЕ» в календаре (пустые месяцы считаются пройденными)
+  $('btnNext').onclick = () => {
+    blip();
+    const MM  = CFG.months[curM - 1];
+    const all = MM.days.length === 0 ? true : MM.days.every(d => S.done[curM + '-' + d.d]);
+    if(curM === 12 && all && S.un > 12){ openFinalDoor(); return; }
+    if(all){ if(curM < 12) openDoor(curM + 1); else openFinalDoor(); }
+    else toast('Сначала пройди текущий месяц 💌');
+  };
+
+  // Пересобрать карту, если она уже была построена до патча
+  try{ if(NP && NP.length) buildNodes(); }catch(e){}
+})();
 </script>
 </body>
 </html>
