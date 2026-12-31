@@ -1365,22 +1365,6 @@ blip = function(){
 
 })();
  
-/* ===== ПАТЧ: после ёлки — сначала календарь декабря, потом письмо ===== */
-(function(){
-  var origOpenFinalDoor = openFinalDoor;
-  openFinalDoor = function(){
-    /* Проверяем: все ли декабрьские воспоминания пройдены? */
-    var all = CFG.months[11].days.every(function(d){ return S.done['12-' + d.d]; });
-    if(!all){
-      /* Не все фото декабря пройдены → открываем календарь декабря */
-      curM = 12;
-      openCal();
-    } else {
-      /* Всё пройдено → открываем финальную дверь с письмом */
-      origOpenFinalDoor();
-    }
-  };
-})();
 
 /* ===== ПАТЧ: Персонажи медленно идут по календарю + музыка ===== */
 (function(){
