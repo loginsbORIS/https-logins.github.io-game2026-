@@ -3878,7 +3878,98 @@ blip = function(){
 
   console.log('[finale order fix] установлен');
 })();
- 
+
+/* ===== ЗАПРЕТ ИГРЫ С СЕРДЦАМИ (GAMES[11]) ===== */
+(function(){
+  if(window.__banHeartsGame) return;
+  window.__banHeartsGame = true;
+
+  function goDecemberFinal(){
+    console.log('[ban hearts] переход к финалу: цветы → цифры → письмо');
+
+    try {
+      S.door = S.door || {};
+      S.door[11] = 1;
+      if(typeof save === 'function') save();
+    } catch(e){}
+
+    var allDone = true;
+    try {
+      allDone = CFG.months[11].days.every(function(d){
+        return S.done['12-' + d.d];
+      });
+    } catch(e){ allDone = true; }
+
+    /* Если фото декабря ещё не все пройдены — открываем календарь декабря */
+    if(!allDone && typeof openCal === 'function'){
+      try { curM = 12; openCal(); return; } catch(e){}
+    }
+
+    /* Иначе — финал: цветы → цифры → письмо */
+    if(typeof openFinalDoor === 'function'){
+      try { openFinalDoor(); return; } catch(e){}
+    }
+    if(typeof openLetter === 'function'){
+      try { openLetter(); return; } catch(e){}
+    }
+  }
+
+  /* 1. Подменяем GAMES[11] на заглушку, если старый код сам её вызовет */
+  if(window.GAMES){
+    GAMES[11] = {
+      icon: '💌',
+      name: 'ФИНАЛ',
+      how: '',
+      init: function(g){
+        if(g) g.over = true;
+        setTimeout(goDecemberFinal, 30);
+      },
+      frame: function(){},
+      tap: function(){}
+    };
+  }
+
+  /* 2. Перехватываем startGame(11) */
+  if(typeof startGame === 'function'){
+    var _origStartGame = startGame;
+    startGame = function(id){
+      var isDecGame = false;
+      try {
+        if(id === 11 || id === '11') isDecGame = true;
+        else if(window.GAMES && GAMES[11] && id === GAMES[11]) isDecGame = true;
+        else if(arguments.length === 0 && (curM === 12 || curM === 11)) isDecGame = true;
+        else if(typeof id === 'object' && id && id.name && /серд|heart/i.test(id.name)) isDecGame = true;
+      } catch(e){}
+
+      if(isDecGame){
+        goDecemberFinal();
+        return;
+      }
+      return _origStartGame.apply(this, arguments);
+    };
+  }
+
+  /* 3. Перехватываем openGame(11), если он есть */
+  if(typeof openGame === 'function'){
+    var _origOpenGame = openGame;
+    openGame = function(id){
+      var isDecGame = false;
+      try {
+        if(id === 11 || id === '11') isDecGame = true;
+        else if(window.GAMES && GAMES[11] && id === GAMES[11]) isDecGame = true;
+        else if(arguments.length === 0 && (curM === 12 || curM === 11)) isDecGame = true;
+      } catch(e){}
+
+      if(isDecGame){
+        goDecemberFinal();
+        return;
+      }
+      return _origOpenGame.apply(this, arguments);
+    };
+  }
+
+  console.log('[ban hearts] игра с сердцами отключена');
+})();
 </script>
 </body>
 </html>
