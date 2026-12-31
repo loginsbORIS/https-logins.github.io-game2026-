@@ -335,7 +335,7 @@ const CFG = {
     ]}
   ],
   letter: {
-    head: 'С НОВЫМ ГОДОМ, САМИРА!',
+    head: 'С НОВЫМ ГОДОМ, САМИРОЧКА!',
     sub:  'Моя самая любимая!',
     v: 1,
     text: `Самира,
@@ -345,7 +345,7 @@ const CFG = {
 Этот год — лучший, потому что в нём есть ты. Спасибо, что ты рядом, что смеёшься с моих шуток, что веришь в меня больше, чем я сам.
 
 Я люблю тебя. И следующий год я хочу пройти так же — по этой карте, но уже вдвоём, без пауз.`,
-    sig: '— Вова ❤'
+    sig: '— Твой котик ❤'
   }
 };
 /* ---------- служебное ---------- */
@@ -810,13 +810,6 @@ const GAMES=[
   g.pos={x:20+Math.random()*(g.W-40),y:g.H*.15+Math.random()*(g.H*.6)};
   g.vx=(Math.random()<.5?-1:1)*(1+Math.random());g.vy=(Math.random()<.5?-1:1)*.9;
   blip();g.have++;if(g.have>=5)gEnd();}}},
-{icon:'🎄',name:'ЗОЛОТЫЕ СЕРДЦА',how:'12 золотых сердец для декабря — тапай по каждому! Собери все 12 💛',
- init(g){g.hs=[];for(let i=0;i<12;i++)g.hs.push({x:40+(i%4)*((g.W-80)/3)+Math.random()*10-5,y:g.H*.16+Math.floor(i/4)*(g.H*.6)/2.4,w:Math.random()*6.28,got:false});g.msg='';},
- frame(g,t){const x=g.ctx;x.clearRect(0,0,g.W,g.H);
-  for(let i=0;i<12;i++){const h=g.hs[i];if(h.got)continue;
-   drawHeart(x,h.x,h.y+Math.sin(t/500+h.w)*8,7,'#ffd23f');}},
- tap(g,x,y){for(let i=0;i<12;i++){const h=g.hs[i];if(h.got)continue;
-  if(Math.abs(x-h.x)<26&&Math.abs(y-h.y)<26){h.got=true;blip();g.have++;if(g.have>=12)gEnd();return;}}}}
 ];
 
 /* ---------- кнопки ---------- */
