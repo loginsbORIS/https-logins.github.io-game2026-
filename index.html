@@ -1446,69 +1446,6 @@ GAMES[10]={
       x.fillStyle='#fff';
       x.fillText('шариков: '+g.have+' / '+g.total, 12, g.H-20);
 
-      /* Финал */
-      if(g.done){
-        x.save();
-        x.globalAlpha=0.65+0.35*Math.sin(t/250);
-        x.font='20px monospace';
-        x.fillStyle='#ffd23f';
-        x.textAlign='center';
-        x.fillText('С НОВЫМ ГОДОМ! ✨', g.W/2, g.H*0.16);
-        x.restore();
-        x.textAlign='left';
-        const left=Math.max(0,Math.ceil((15000-(performance.now()-g.doneAt))/1000));
-        if(left>0){
-          x.save();
-          x.font='11px monospace';
-          x.fillStyle='#fff';
-          x.textAlign='center';
-          x.globalAlpha=0.85;
-          x.fillText('письмо откроется через '+left+' с', g.W/2, g.H-40);
-          x.restore();
-          x.textAlign='left';
-        }
-      }
-    },
-    tap(g,x,y){
-      if(g.over||g.done)return;
-      const now=performance.now();
-      /* Ищем свободный слот заранее */
-      let freeSlot=null;
-      for(let k=0;k<g.slots.length;k++){
-        if(!g.slots[k].taken){ freeSlot=g.slots[k]; break; }
-      }
-      if(!freeSlot) return;
-
-      for(let i=0;i<g.ornaments.length;i++){
-        const o=g.ornaments[i];
-        if(o.state!=='wait') continue;
-        const wx=o.waitX*g.W, wy=o.waitY*g.H;
-        const bob=Math.sin(now/300+o.phase)*4;
-        if(Math.hypot(x-wx, y-(wy+bob)) < 32){
-          freeSlot.taken=true;
-          o.slot=freeSlot;
-          o.state='flying';
-          o.flyFromX=wx;
-          o.flyFromY=wy+bob;
-          o.flyStart=now;
-          blip();
-          g.have++;
-          if(g.have>=g.total){
-            g.done=true;
-            g.doneAt=now;
-            setTimeout(function(){
-              if(G&&!G.over){G.over=true;confetti();blip();}
-              S.door=S.door||{};
-              S.door[11]=1;
-              save();
-              openFinalDoor();
-            },15000);
-          }
-          return;
-        }
-      }
-    }
-  };
 })();
 
 /* ===== ПАТЧ: мягкий звук нажатия вместо резкого «блип» ===== */
